@@ -13,6 +13,15 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
   folder. Each repo runs its own `update` (same options, same preflight); folders that are gone, folders without a
   flightwake marker and repos already on this version are skipped. An instruction or settings file that had uncommitted
   changes and was changed by the update is named; nothing is committed. Exits 1 when any repo's update fails.
+- **Global install: `npx flightwake global install|update|uninstall`** keeps the skills and hooks once per user, through
+  each platform's own plugin system — Claude Code loads `~/.claude/skills/flightwake/` by itself, Codex gets a local
+  marketplace (`flightwake@flightwake-global`, skills only), Antigravity gets `agy plugin install` (skills and the Stop
+  hook). `init --global` / `update --global` leave out (and remove) the repo copies the global install covers on this
+  machine; Codex's hooks stay in `.codex/hooks.json`, whose trust survives updates. A machine without the global install
+  gets the repo copies back on `update`; `--no-global` returns to a repo install. `update --all` refreshes an older global
+  install first. See `docs/install.md`.
+- The wrap-up reminder run from the Antigravity plugin stays quiet in a repo that registers its own copy in
+  `.agents/hooks.json`, so a repo with both is reminded once.
 
 ## [0.19.0] — 2026-11-11
 

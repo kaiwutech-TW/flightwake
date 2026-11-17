@@ -84,6 +84,30 @@ plugin 帶有四個英文 skill、收尾提醒(Stop)與坑提示(PreToolUse)。�
 npx 裝的 skill,skill 清單會出現兩份(`/fw-…` 叫到 repo 那份);plugin 的 hook 在這種 repo 會安靜,不會提醒兩次,`doctor` 會指出重複。
 plugin 沒有其他語言、沒有 mod 和附加元件——要這些請用 `npx flightwake setup`。
 
+## 全域安裝(每個使用者一份)
+
+一台機器上有很多 repo 時,skill 與 hook 可以每個使用者只裝一份,不必每個 repo 各一份:
+
+```
+npx flightwake global install [--lang=…] [--agents=claude,codex,agy]
+npx flightwake init --global        # 新 repo
+npx flightwake update --global      # 已安裝的 repo:搬過去
+```
+
+`global install` 依你選的語言替每個平台產生一個 plugin,再用該平台自己的工具安裝:Claude Code 會自己載入
+`~/.claude/skills/flightwake/`(`CLAUDE_CONFIG_DIR` 可改位置);Codex 拿到 `~/.flightwake/global/codex` 的本機 marketplace
+(`codex plugin add flightwake@flightwake-global`);Antigravity 用 `agy plugin install`。不帶 `--agents` 時,裝 `PATH` 上找得到指令的平台。
+不寫 `~/.codex/hooks.json` 與 `~/.gemini/config/hooks.json`(那兩個由 Orca 管)。
+
+repo 裡的 `--global` 會略過**這台機器**全域安裝涵蓋的部分:`.claude/skills`、Claude Code 的 hook、`.agents/skills`(Gemini CLI
+用得到時除外)與 Antigravity 的 hook——已經在的就拿掉。Codex 的 hook 留在 `.codex/hooks.json`:Codex 對 plugin hook 的信任綁整個
+plugin 的內容,每次更新都會悄悄失效;專案層的條目不變,信任就不掉。`.flightwake/`、義務表與 Antigravity 的坑規則留在 repo。
+標記會記 `global=1` 與平台;義務表會告訴沒裝全域的隊友(剛 clone、換了機器)跑 `npx flightwake global install`,或
+`npx flightwake update --no-global` 在 repo 放回一份。在沒有全域安裝的機器上,`update` 會給 repo 自己一份並說明。
+
+`npx flightwake global update` 重新產生並重裝 plugin(全域安裝比較舊時,`update --all` 會先做這步);`npx flightwake global uninstall`
+移除它們,並點名用 `--global` 安裝的 repo。Gemini CLI 維持 repo 安裝。
+
 ## 從 GSD 遷移
 
 先把手上的 milestone 收完,然後:

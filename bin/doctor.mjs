@@ -15,6 +15,7 @@ import {
   repoState, readMarkers, detectInstall, modShipList, modSrc, atLeast, claudeVersion,
 } from './install.mjs';
 import { parseTraps, planAgyRules } from './traps.mjs';
+import { readGlobal } from './global.mjs';
 
 /** Placeholder lines of the shipped STATE templates (every language). Only these count as "unfilled" — user
  *  content may legitimately contain {{…}} examples. Matched as whole trimmed lines. */
@@ -114,7 +115,11 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
   // An AGENTS.md table can be Antigravity's alone (installed without codex): then it uses plain skill names, not
   // Codex's `$fw-…`, and there is no Codex hook — don't hold it to Codex's checks.
   const platforms = new Set([...markerPlatforms, ...Object.keys(artifactEvidence).filter((k) => artifactEvidence[k])]);
-  if (artifactEvidence.agy && !artifactEvidence.codex && !rawHas('AGENTS.md', '`$fw-')) platforms.delete('codex');
+  // --global: the marker names the platforms (agy leaves no hook file in the repo then)
+  const markedAgents = (markers.find((m) => m.attrs?.agents)?.attrs.agents ?? '').split(',').filter(Boolean);
+  for (const a of markedAgents) platforms.add(a);
+  if (artifactEvidence.agy && !artifactEvidence.codex && !rawHas('AGENTS.md', '`$fw-') && !markedAgents.includes('codex')) platforms.delete('codex');
+  if (markedAgents.length && !markedAgents.includes('codex') && !artifactEvidence.codex) platforms.delete('codex');
   for (const [name, ev] of Object.entries(artifactEvidence)) {
     // agy has no file of its own: its table is the codex group's block in AGENTS.md
     const group = TABLE_GROUP[name] ?? name;
@@ -150,7 +155,18 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
   if (det.plugin) info(M({ en: 'installed with --plugin: the skills and the Claude Code hooks come from the flightwake plugin — doctor reads only whether it is enabled in settings; /plugin shows it', 'zh-TW': '以 --plugin 安裝:skill 與 Claude Code 的 hook 來自 flightwake plugin——doctor 只看得到設定裡有沒有啟用;/plugin 可查看', 'zh-CN': '以 --plugin 安装:skill 与 Claude Code 的 hook 来自 flightwake plugin——doctor 只看得到设置里有没有启用;/plugin 可查看', ja: '--plugin でインストール:skill と Claude Code の hook は flightwake plugin が提供——doctor は設定で有効かどうかだけ読める。/plugin で確認' }));
   if (det.plugin && !pluginEnabled) warn(M({ en: 'the flightwake plugin is not enabled in any settings file — /plugin install flightwake --marketplace kaiwutech-TW/flightwake', 'zh-TW': '沒有任何設定檔啟用 flightwake plugin — /plugin install flightwake --marketplace kaiwutech-TW/flightwake', 'zh-CN': '没有任何设置文件启用 flightwake plugin — /plugin install flightwake --marketplace kaiwutech-TW/flightwake', ja: 'どの設定ファイルでも flightwake plugin が有効になっていない — /plugin install flightwake --marketplace kaiwutech-TW/flightwake' }));
   if (!det.plugin && pluginEnabled && existsSync(at('.claude/skills/fw-coldstart'))) warn(M({ en: 'the flightwake plugin is enabled AND this repo has its own skills and hooks: the skill list shows both copies (the repo copy answers /fw-…). Keep one: npx flightwake update --plugin, or disable the plugin for this repo', 'zh-TW': 'flightwake plugin 已啟用,這個 repo 也有自己的 skill 與 hook:skill 清單會出現兩份(/fw-… 叫到 repo 那份)。留一份就好:npx flightwake update --plugin,或在這個 repo 停用 plugin', 'zh-CN': 'flightwake plugin 已启用,这个 repo 也有自己的 skill 与 hook:skill 清单会出现两份(/fw-… 叫到 repo 那份)。留一份就好:npx flightwake update --plugin,或在这个 repo 停用 plugin', ja: 'flightwake plugin が有効で、この repo にも独自の skill と hook がある:skill 一覧に 2 つずつ出る(/fw-… は repo 側が応答)。どちらか一方に:npx flightwake update --plugin、またはこの repo で plugin を無効に' }));
-  const bases = [...(det.plugin ? [] : ['.claude/skills']), ...(platforms.has('codex') || platforms.has('agy') || platforms.has('gemini') ? ['.agents/skills'] : [])];
+  // --global: the platforms the global install covers on this machine take the skills and hooks from it (bin/global.mjs)
+  const gInfo = det.global ? readGlobal() : null;
+  const covered = new Set(gInfo?.agents ?? []);
+  if (det.global && !gInfo) warn(M({ en: 'installed with --global, but this machine has no global install — the repo needs its own copies here (checked below; npx flightwake update adds them), or run npx flightwake global install', 'zh-TW': '以 --global 安裝,但這台機器沒有全域安裝——這裡要靠 repo 自己那份(下面會檢查;npx flightwake update 會補上),或跑 npx flightwake global install' }));
+  else if (det.global) {
+    info(M({ en: `installed with --global: ${[...covered].join(', ')} take the skills${covered.has('codex') ? ' (Codex: skills only)' : ''} and hooks from the global install (v${gInfo.version}, lang=${gInfo.lang})`, 'zh-TW': `以 --global 安裝:${[...covered].join('、')} 的 skill${covered.has('codex') ? '(Codex 只有 skill)' : ''}與 hook 來自全域安裝(v${gInfo.version},lang=${gInfo.lang})` }));
+    if (gInfo.version !== version) warn(M({ en: `the global install is v${gInfo.version}, this package is v${version} — npx flightwake global update`, 'zh-TW': `全域安裝是 v${gInfo.version},目前套件是 v${version}——npx flightwake global update` }));
+    if (markers[0] && gInfo.lang !== markers[0].lang) warn(M({ en: `the global install's language (${gInfo.lang}) differs from this repo's (${markers[0].lang}) — the skills follow the global one`, 'zh-TW': `全域安裝的語言(${gInfo.lang})與這個 repo(${markers[0].lang})不同——skill 用的是全域那份` }));
+  }
+  const claudeGlobal = det.plugin || covered.has('claude');
+  const agentsSkills = (platforms.has('codex') && !covered.has('codex')) || (platforms.has('agy') && !covered.has('agy')) || platforms.has('gemini');
+  const bases = [...(claudeGlobal ? [] : ['.claude/skills']), ...(agentsSkills ? ['.agents/skills'] : [])];
   for (const base of bases) {
     const missing = skillNames.filter((s) => !existsSync(at(`${base}/${s}/SKILL.md`)));
     if (missing.length) fail(M({ en: `${base}: missing ${missing.join(', ')} — npx flightwake update`, 'zh-TW': `${base}:缺 ${missing.join(', ')} — npx flightwake update`, 'zh-CN': `${base}:缺 ${missing.join(', ')} — npx flightwake update`, ja: `${base}:${missing.join(', ')} がない — npx flightwake update` }));
@@ -213,7 +229,7 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
         : M({ en: `${label}: ${wantEvent} hook not registered — npx flightwake update`, 'zh-TW': `${label}:${wantEvent} hook 未登記 — npx flightwake update`, 'zh-CN': `${label}:${wantEvent} hook 未登记 — npx flightwake update`, ja: `${label}:${wantEvent} hook が未登録 — npx flightwake update` }));
     }
   };
-  if (!det.plugin) checkHook('Claude Code', ['.claude/settings.json', '.claude/settings.local.json'], 'Stop', HOOK_CMD);
+  if (!claudeGlobal) checkHook('Claude Code', ['.claude/settings.json', '.claude/settings.local.json'], 'Stop', HOOK_CMD);
   if (platforms.has('codex')) {
     checkHook('Codex', ['.codex/hooks.json'], 'Stop', HOOK_CMD_GIT, { optionalIfTracked: true });
     info(M({
@@ -250,7 +266,7 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
         const pre = j.ok ? j.value?.hooks?.PreToolUse : null;
         return Array.isArray(pre) && pre.some((e) => Array.isArray(e?.hooks) && e.hooks.some((h) => h?.type === 'command' && h?.command === cmd));
       });
-      const hosts = det.plugin ? [] : [['Claude Code', ['.claude/settings.json', '.claude/settings.local.json'], TRAP_CMD]];
+      const hosts = claudeGlobal ? [] : [['Claude Code', ['.claude/settings.json', '.claude/settings.local.json'], TRAP_CMD]];
       if (platforms.has('codex')) hosts.push(['Codex', ['.codex/hooks.json'], TRAP_CMD_GIT]);
       for (const [label, files, cmd] of hosts) {
         if (registered(files, cmd)) ok(`${label}: PreToolUse trap check`);
@@ -265,7 +281,7 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
     }
   }
   // Antigravity: top-level keys are hook names, each holding its events; Stop is a plain list of handlers
-  if (platforms.has('agy')) {
+  if (platforms.has('agy') && !covered.has('agy')) {
     const j = existsSync(at(AGY_HOOKS_REL)) ? readJson(AGY_HOOKS_REL) : { ok: true, value: {} };
     if (!j.ok || !j.value || typeof j.value !== 'object' || Array.isArray(j.value)) {
       fail(M({ en: `${AGY_HOOKS_REL} is not a JSON object`, 'zh-TW': `${AGY_HOOKS_REL} 不是 JSON 物件`, 'zh-CN': `${AGY_HOOKS_REL} 不是 JSON 对象`, ja: `${AGY_HOOKS_REL} は JSON オブジェクトではない` }));

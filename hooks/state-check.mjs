@@ -9,8 +9,9 @@
  *   `--threshold=N` tunes the staleness threshold (default 3)
  * Any error (not a git repo, git missing from PATH, …) passes silently in both modes —
  * this is a discipline reminder, not a security gate; under-reporting beats false blocking.
- * `--plugin`: run from the Claude Code plugin (hooks/hooks.json). It stays quiet when the repo registers its own copy in
- *   .claude/settings(.local).json, so a repo with both installs is reminded once.
+ * `--plugin`: run from a plugin (the Claude Code plugin's hooks/hooks.json, or the agy plugin `npx flightwake global install`
+ *   writes). It stays quiet when the repo registers its own copy — .claude/settings(.local).json for Claude Code,
+ *   .agents/hooks.json for agy — so a repo with both installs is reminded once.
  * LANG is stamped by the installer (`npx flightwake init --lang=…`).
  */
 import { execFileSync } from 'node:child_process';
@@ -78,7 +79,9 @@ try {
   }
   process.chdir(git('rev-parse', '--show-toplevel'));
   if (!existsSync(STATE)) process.exit(0);
-  if (PLUGIN && ['.claude/settings.json', '.claude/settings.local.json'].some((f) => { try { return readFileSync(f, 'utf8').includes('.flightwake/hooks/state-check.mjs'); } catch { return false; } })) process.exit(0);
+  // A plugin copy stays quiet where the repo registers its own: Claude Code's settings, or (agy) .agents/hooks.json
+  const own = AGY ? ['.agents/hooks.json'] : ['.claude/settings.json', '.claude/settings.local.json'];
+  if (PLUGIN && own.some((f) => { try { return readFileSync(f, 'utf8').includes('.flightwake/hooks/state-check.mjs'); } catch { return false; } })) process.exit(0);
 
   // Check 2 — evidence: health=green is a claim; the latest record's `tests:` line is its evidence.
   // Runs even when STATE is uncommitted (right after a wrap-up is exactly when the gap appears).

@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { registryPath, readRegistry, readMarkers } from './install.mjs';
+import { readGlobal } from './global.mjs';
 
 /** Files update edits in place while keeping the rest of their content: instruction files and settings. */
 const SHARED_RE = /^(?:(?:[^/]+\/)*(?:CLAUDE|AGENTS|GEMINI)\.md|\.claude\/settings(?:\.local)?\.json|\.codex\/hooks\.json|\.gemini\/settings\.json|\.agents\/hooks\.json)$/;
@@ -129,6 +130,10 @@ const MSG = {
     'zh-CN': '去掉 --dry-run 再跑一次就会升级。每个 repo 沿用自己的选项;不会替你 commit。',
     ja: '--dry-run を外して再実行すると更新します。各 repo は自分のオプションを保ち、commit はしません。',
   },
+  global: (from, to) => ({
+    en: `global install ${from} → ${to}`,
+    'zh-TW': `全域安裝 ${from} → ${to}`,
+  }),
   doneNext: {
     en: 'Each upgraded repo now has framework changes to commit (`git status` there). Open Codex sessions ask to trust a new hook once.',
     'zh-TW': '升級過的 repo 各自有框架檔的變更待 commit(到該 repo 看 `git status`)。Codex 會對新加的 hook 要你信任一次。',
@@ -151,6 +156,20 @@ export function runUpdateAll({ args, cli, version, M, log, env = process.env, ho
   log('');
 
   const s = { updated: 0, failed: 0, current: 0, skipped: 0, missing: 0 };
+  // The global install (bin/global.mjs) first: repos marked --global read their skills and hooks from it
+  const g = readGlobal(env);
+  if (g && cmpVersion(g.version, version) < 0) {
+    if (dry) log(`  ↑  ${M(MSG.global(g.version, version))}`);
+    else {
+      const r = spawnSync(process.execPath, [cli, 'global', 'update'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      if (r.status === 0) log(`  ✓  ${M(MSG.global(g.version, version))}`);
+      else {
+        s.failed++;
+        log(`  ✗  ${M(MSG.global(g.version, version))}  ${M(MSG.failed(r.status ?? r.signal))}`);
+        for (const l of `${r.stdout ?? ''}${r.stderr ?? ''}`.trimEnd().split('\n').slice(-6)) log(`      ${l}`);
+      }
+    }
+  }
   const missing = [];
   const quiet = [];
   for (const repo of repos) {

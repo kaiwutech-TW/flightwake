@@ -1,7 +1,8 @@
 # 全域模式(計畫 B):skills 與 hooks 只裝一份
 
 > 2026-11-15,Kai 要求「多個資料夾都要個別升級很麻煩」。A(`update --all`,8ac41ab)先解決「一次升級全部」;
-> B 要讓升級本身變成一處:skills 與 hooks 放在使用者層級,repo 裡只留紀錄與規則。本稿是設計與探針結果(探針已全部清除,設定與備份逐檔相同),**還沒實作**。
+> B 要讓升級本身變成一處:skills 與 hooks 放在使用者層級,repo 裡只留紀錄與規則。本稿是設計與探針結果(探針已全部清除,設定與備份逐檔相同)。
+> **2026-11-17 已實作**(未發版):`bin/global.mjs`、`init/update --global|--no-global`、doctor、`update --all` 先刷新全域、smoke 55。與下文「修正後的形狀」不同處見文末「實作時的調整」。
 
 ## 目標與界線
 
@@ -46,3 +47,18 @@ agy 下檢查 `.agents/hooks.json` 是否已有 repo 自己那份(現在只看 `
 ## 待 Kai 決定
 
 - 全域模式是否只給自己的機器用(預設 repo 安裝不變),還是之後要讓 `setup` 推薦它。
+
+## 實作時的調整(2026-11-17)
+
+- **Claude Code 不走 marketplace**:`global install` 把 plugin 資料夾寫進 `<CLAUDE_CONFIG_DIR 或 ~/.claude>/skills/flightwake/`,
+  Claude Code 自己以 `flightwake@skills-dir` 載入(`claude plugin init` 就是建在這裡)。隔離的 `CLAUDE_CONFIG_DIR` 實測(2.1.325):
+  `claude plugin details flightwake@skills-dir` 列出 4 個 skill、Stop 與 PreToolUse 兩個 hook,scope user、enabled。不需要
+  marketplace add/install,更新只是重寫資料夾(已載入的 plugin 檔案變動會就地重載)。
+- **Codex 與 agy 照設計**:隔離的 `CODEX_HOME` / `HOME` 用真的 CLI(codex 0.169.0、agy 1.5.9)跑 install → update → uninstall:
+  `codex plugin list` 顯示 `flightwake@flightwake-global installed, enabled`,快取只有 `skills/`;同版號重跑 `plugin add` 會刷新快取內容;
+  uninstall 後 config.toml 沒有殘留;`agy plugin list --json` 列出 4 個 skill 與 `flightwake-state-check`,uninstall 後是 `[]`。
+- **repo 端看「這台機器」涵蓋哪些平台**(`~/.flightwake/global/global.json`):涵蓋的就略過並拿掉 repo 那份;沒涵蓋或沒有全域安裝
+  (剛 clone、別台機器)就照常給 repo 一份並說明。寧可多一份,也不讓某個平台沒有 skill。代價:兩台機器(一台有全域、一台沒有)輪流
+  `update` 時,repo 裡那份會被加回、再拿掉。
+- **標記多記 `agents=`**:全域模式下 agy 在 repo 裡沒有 hook 可供偵測,`update` 與 doctor 改從標記讀平台。
+- **`setup` 不變**:全域模式只能用旗標開,是否讓 setup 推薦它仍待 Kai 決定(下一節)。

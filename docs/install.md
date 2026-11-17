@@ -91,6 +91,35 @@ that also has the npx skills shows both copies in the skill list (the repo's cop
 quiet there, so nothing is reminded twice, and `doctor` names the duplicate. The plugin has no other languages, no mod
 and no add-ons — use `npx flightwake setup` for those.
 
+## Global install (one copy per user)
+
+When you keep many repos on one machine, the skills and hooks can live once per user instead of once per repo:
+
+```
+npx flightwake global install [--lang=…] [--agents=claude,codex,agy]
+npx flightwake init --global        # in a new repo
+npx flightwake update --global      # in an installed repo: moves it over
+```
+
+`global install` writes one plugin per platform, in the language you pick, and installs it with that platform's own tool:
+Claude Code loads `~/.claude/skills/flightwake/` by itself (`CLAUDE_CONFIG_DIR` moves it); Codex gets a local marketplace in
+`~/.flightwake/global/codex` (`codex plugin add flightwake@flightwake-global`); Antigravity gets `agy plugin install`.
+A bare `global install` sets up the platforms whose command is on `PATH`. It never writes `~/.codex/hooks.json` or
+`~/.gemini/config/hooks.json` (Orca manages those).
+
+In a repo, `--global` leaves out what the global install covers **on this machine**: `.claude/skills`, the Claude Code
+hooks, `.agents/skills` (unless Gemini CLI needs it) and the Antigravity hook — and removes them when they are there.
+Codex's hooks stay in `.codex/hooks.json`: Codex trusts a plugin hook by the whole plugin's content, so every update would
+silently untrust it, while a project entry that never changes stays trusted. `.flightwake/`, the obligation table and the
+Antigravity trap rules stay in the repo. The marker records `global=1` and the platforms; the table tells a teammate
+without the global install (a fresh clone, another machine) to run `npx flightwake global install`, or
+`npx flightwake update --no-global` to put a copy back in the repo. On a machine without the global install, `update`
+gives the repo its own copy and says so.
+
+`npx flightwake global update` rewrites and reinstalls the plugins (`update --all` does it first when the global install
+is older); `npx flightwake global uninstall` removes them and names the repos installed with `--global`. Gemini CLI stays
+a repo install.
+
 ## Migrating from GSD
 
 Wrap up your current milestone first, then:

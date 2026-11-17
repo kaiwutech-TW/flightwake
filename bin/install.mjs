@@ -5,13 +5,15 @@
  * before its final confirmation, instead of a hand-maintained copy that drifts from the code.
  * Zero dependencies: node built-ins + `git` (no shell).
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, lstatSync, realpathSync, rmSync, renameSync, openSync, writeSync, fchmodSync, closeSync, chmodSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, lstatSync, realpathSync, rmSync, renameSync, openSync, writeSync, fchmodSync, closeSync, chmodSync, rmdirSync } from 'node:fs';
 import { join, dirname, basename, isAbsolute, relative, sep, delimiter } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { refreshRolesSkill } from './roles.mjs';
 import { fleetBase, fleetDirInRepo } from './fleet.mjs';
 import { parseTraps, planAgyRules, AGY_RULES_REL, AGY_RULE_PREFIX } from './traps.mjs';
+import { readGlobal } from './global.mjs';
+import { removeShippedTree } from './remove.mjs';
 
 export const LANGS = ['en', 'zh-TW', 'zh-CN', 'ja'];
 export const PROFILES = ['code', 'notes'];
@@ -38,7 +40,7 @@ export const isAgentName = (x) => typeof x === 'string' && PLATFORMS.includes(x)
 export const HOOK_CMD = 'node "$CLAUDE_PROJECT_DIR/.flightwake/hooks/state-check.mjs"';
 export const HOOK_CMD_GIT = 'node "$(git rev-parse --show-toplevel)/.flightwake/hooks/state-check.mjs"';
 // The trap check (A5): a PreToolUse hook in Claude Code and Codex. Its entry is written once and never changed afterwards —
-// Codex silently stops running a hook whose hooks.json entry changed (TRAPS codex-hook-entry-change-silently-untrusted),
+// Codex silently stops running a hook whose hooks.json entry changed (TRAPS codex-project-trust),
 // so `update` only refreshes the two scripts. Codex's matcher is a regex; Claude Code's is the usual `A|B` list.
 export const TRAP_CMD = 'node "$CLAUDE_PROJECT_DIR/.flightwake/hooks/trap-check.mjs" claude';
 export const TRAP_CMD_GIT = 'node "$(git rev-parse --show-toplevel)/.flightwake/hooks/trap-check.mjs" codex';
@@ -47,6 +49,21 @@ export const TRAP_MATCHER_CODEX = '^(Bash|apply_patch)$';
 /** The shared TRAPS core inside the package; copied next to trap-check.mjs, which imports it. */
 export const TRAPS_CORE_SRC = ['mods', 'flightwake', 'hooks', 'lib', 'traps-core.mjs'];
 export const SL_CMD = 'node "$CLAUDE_PROJECT_DIR/.flightwake/hooks/statusline.mjs"';
+/** A hook script with the installer's stamps: LANG picks its message language, FW_VERSION feeds the update check. */
+export const stampScript = (text, lang, version) => text
+  .replace(/^const LANG = '[^']*';$/m, `const LANG = '${lang}';`)
+  .replace(/^const FW_VERSION = '[^']*';$/m, `const FW_VERSION = '${version}';`);
+/** Take flightwake's hook (by script name) out of one event's list in a settings object; true = something was removed. */
+export function pluckHook(st, event, script) {
+  const list = st?.hooks?.[event];
+  if (!Array.isArray(list) || !JSON.stringify(list).includes(script)) return false;
+  const cleaned = list
+    .map((e) => ({ ...e, hooks: (Array.isArray(e?.hooks) ? e.hooks : []).filter((h) => !String(h?.command ?? '').includes(script)) }))
+    .filter((e) => e.hooks.length);
+  if (cleaned.length) st.hooks[event] = cleaned; else delete st.hooks[event];
+  if (st.hooks && !Object.keys(st.hooks).length) delete st.hooks;
+  return true;
+}
 export const ORCA_BEGIN = '<!-- flightwake-orca:begin';
 export const ORCA_END = '<!-- flightwake-orca:end -->';
 export const ORCA_BLOCK_RE = /\n?<!-- flightwake-orca:begin[\s\S]*?<!-- flightwake-orca:end -->\n?/;
@@ -245,6 +262,8 @@ export function detectInstall(target) {
     profile: marker ? marker.profile : (exclude?.profile ?? 'code'),
     // --plugin: the skills and Claude Code hooks come from the Claude Code plugin; the marker remembers it for update
     plugin: marker?.attrs?.plugin === '1',
+    // --global: skills and hooks come from the per-user install (npx flightwake global install) for the platforms it covers
+    global: marker?.attrs?.global === '1',
     // Language the same way: the marker's, else the exclude header's (a markerless private install), else the language
     // stamped into state-check.mjs (a markerless private install whose header predates lang=); null = unknown
     lang: marker?.lang ?? exclude?.lang ?? (marker || exclude ? stampedLang(target) : null) ?? null,
@@ -267,6 +286,12 @@ export function detectedAgents(target) {
   const read = (rel) => { try { return readFileSync(join(target, ...rel.split('/')), 'utf8'); } catch { return ''; } };
   const agyOnlyTable = () => agyHook() && read('AGENTS.md').includes(BEGIN) && !read('AGENTS.md').includes('`$fw-')
     && !read('.codex/hooks.json').includes('state-check.mjs');
+  // A --global install leaves no agy hook in the repo: its marker names the platforms it was set up for (agents=…)
+  const marked = (() => {
+    const m = readMarkers(target).find((x) => !x.orphanOrca && x.attrs?.agents);
+    return m ? m.attrs.agents.split(',').filter(isAgentName) : null;
+  })();
+  if (marked) return PLATFORMS.filter((name) => marked.includes(name) || (name !== 'codex' && name !== 'agy' && (GROUPS[name].some(hasFile) || (name === 'claude' && localMarker()))));
   return PLATFORMS.filter((name) => (name === 'agy' ? agyHook()
     : name === 'codex' && agyOnlyTable() ? false
     : GROUPS[name].some(hasFile) || (name === 'claude' && localMarker())));
@@ -399,6 +424,8 @@ export function resolveOptions({ update, flags, det }) {
     orca: !!flags.orca,
     mod: !!flags.mod,
     plugin: !!flags.plugin || (update && !!det.plugin),
+    // --global turns it on, --no-global off; update keeps what the marker says
+    global: flags.noGlobal ? false : (!!flags.global || (update && !!det.global)),
   };
 }
 
@@ -700,9 +727,7 @@ export function install(o) {
   /** Both trap-check scripts are in the repo (or would be, in a dry run): only then is the hook registered. */
   const trapReady = () => dry || (existsSync(join(TARGET, '.flightwake', 'hooks', 'trap-check.mjs')) && existsSync(join(TARGET, '.flightwake', 'hooks', 'traps-core.mjs')));
   const TRAP_ADDED = M({ en: ' (trap check: TRAPS hints)', 'zh-TW': '(坑提示:TRAPS 絆線)', 'zh-CN': '(坑提示:TRAPS 绊线)', ja: '(落とし穴チェック:TRAPS の知らせ)' });
-  const stamp = (src) => readFileSync(src, 'utf8')
-    .replace(/^const LANG = '[^']*';$/m, `const LANG = '${LANG}';`)
-    .replace(/^const FW_VERSION = '[^']*';$/m, `const FW_VERSION = '${VERSION}';`);
+  const stamp = (src) => stampScript(readFileSync(src, 'utf8'), LANG, VERSION);
   for (const [read, rel] of [
     [() => readFileSync(join(FW_SRC, 'templates', LANG, 'TEMPLATE-record.md'), 'utf8'), join('.flightwake', 'TEMPLATE-record.md')],
     [() => stamp(join(FW_SRC, 'hooks', 'state-check.mjs')), join('.flightwake', 'hooks', 'state-check.mjs')],
@@ -726,8 +751,33 @@ export function install(o) {
 
   const wanted = o.agents ?? null;
   const ACTIVE = new Set(wanted ?? defaultAgents(TARGET));
+  // --global (plan B, docs/plans/global-mode.md): the platforms the per-user install covers ON THIS MACHINE take their
+  // skills and hooks from it, and the repo copies are left out — removed when present (moving a repo install to global).
+  // A platform it does not cover here (or no global install at all, e.g. a fresh clone) still gets the repo copy, so no
+  // platform is ever left without its skills. Codex's hooks always stay in .codex/hooks.json (DECISIONS 2026-11-15).
+  const GLOBAL = !!o.global;
+  const gInfo = GLOBAL ? (o.globalInfo !== undefined ? o.globalInfo : readGlobal()) : null;
+  const COVERED = new Set(gInfo?.agents ?? []);
+  const CLAUDE_FROM_PLUGIN = !!o.plugin || COVERED.has('claude');
+  if (GLOBAL && !gInfo) log(`  ⚠️  ${M({
+    en: '--global: no global install on this machine — this repo gets its own copy of the skills and hooks for now (npx flightwake global install, then npx flightwake update)',
+    'zh-TW': '--global:這台機器沒有全域安裝——這個 repo 暫時拿到自己的一份 skill 與 hook(npx flightwake global install,再 npx flightwake update)',
+  })}`);
+  else if (GLOBAL && gInfo.version !== VERSION) log(`  ⚠️  ${M({
+    en: `--global: the global install is v${gInfo.version}, this package is v${VERSION} — npx flightwake global update`,
+    'zh-TW': `--global:全域安裝是 v${gInfo.version},目前套件是 v${VERSION}——npx flightwake global update`,
+  })}`);
   // Codex, Antigravity and Gemini CLI all read `.agents/skills/` (Gemini treats it as an alias of .gemini/skills)
-  const AGENTS_SKILLS = ACTIVE.has('codex') || ACTIVE.has('agy') || ACTIVE.has('gemini');
+  const AGENTS_SKILLS = (ACTIVE.has('codex') && !COVERED.has('codex')) || (ACTIVE.has('agy') && !COVERED.has('agy')) || ACTIVE.has('gemini');
+  const FROM_GLOBAL = M({ en: ' (--global: the global install provides it)', 'zh-TW': '(--global:由全域安裝提供)' });
+  /** --global: take out a repo copy the global install replaces (only flightwake's shipped files / entries). */
+  const dropSkills = (baseRel) => {
+    for (const sk of readdirSync(join(FW_SRC, 'skills', 'en'))) {
+      if (!statSync(join(FW_SRC, 'skills', 'en', sk)).isDirectory()) continue;
+      removeShippedTree({ target: TARGET, baseRel: `${baseRel}/${sk}`, srcDirs: LANGS.map((l) => join(FW_SRC, 'skills', l, sk)), W, out: log, M });
+    }
+    if (!dry) { try { rmdirSync(join(TARGET, ...baseRel.split('/'))); } catch {} } // only when that left it empty
+  };
 
   // 3. The four skills → .claude/skills/ always, plus .agents/skills/ when Codex/Gemini is in play
   //    (directories only, junk filtered; --force updates; other skills already in those trees are never touched)
@@ -752,8 +802,10 @@ export function install(o) {
   };
   // --plugin: Claude Code gets the skills from the flightwake plugin (namespaced copies would sit beside project ones)
   if (o.plugin) log(`  skip .claude/skills${M({ en: ' (--plugin: the Claude Code plugin provides the skills)', 'zh-TW': '(--plugin:skill 由 Claude Code plugin 提供)', 'zh-CN': '(--plugin:skill 由 Claude Code plugin 提供)', ja: '(--plugin:skill は Claude Code plugin が提供)' })}`);
+  else if (CLAUDE_FROM_PLUGIN) { log(`  skip .claude/skills${FROM_GLOBAL}`); dropSkills('.claude/skills'); }
   else installSkills('.claude/skills');
   if (AGENTS_SKILLS) installSkills('.agents/skills');
+  else if (GLOBAL && (ACTIVE.has('codex') || ACTIVE.has('agy'))) { log(`  skip .agents/skills${FROM_GLOBAL}`); dropSkills('.agents/skills'); }
   // roles add-on: refreshed on update only where the user already installed it (opt-in, never added here)
   if (IS_UPDATE) refreshRolesSkill({ target: TARGET, fwSrc: FW_SRC, lang: LANG, log, W });
 
@@ -778,6 +830,20 @@ export function install(o) {
       settings.hooks.Stop ??= [];
       if (o.plugin) {
         log(`  skip ${settingsRel} Stop / PreToolUse${M({ en: ' (--plugin: the Claude Code plugin provides both hooks)', 'zh-TW': '(--plugin:兩個 hook 由 Claude Code plugin 提供)', 'zh-CN': '(--plugin:两个 hook 由 Claude Code plugin 提供)', ja: '(--plugin:両方の hook は Claude Code plugin が提供)' })}`);
+      } else if (CLAUDE_FROM_PLUGIN) {
+        log(`  skip ${settingsRel} Stop / PreToolUse${FROM_GLOBAL}`);
+        // Moving to global: take flightwake's two entries out of both settings files (everything else is kept)
+        for (const [rel, p] of [[settingsRel, settingsPath], [otherRel, otherPath]]) {
+          let st = null;
+          try { st = rel === settingsRel ? settings : JSON.parse(readFileSync(p, 'utf8')); } catch { continue; }
+          if (!st || typeof st !== 'object' || Array.isArray(st)) continue;
+          const a = pluckHook(st, 'Stop', 'state-check.mjs');
+          const b = pluckHook(st, 'PreToolUse', 'trap-check.mjs');
+          if (rel === settingsRel && st.hooks && Array.isArray(st.hooks.Stop) && !st.hooks.Stop.length) { delete st.hooks.Stop; if (!Object.keys(st.hooks).length) delete st.hooks; }
+          if (!a && !b) continue;
+          if (!Object.keys(st).length) { if (W.rm(p)) log(`  rm   ${rel}${M({ en: ' (empty after removing flightwake hooks)', 'zh-TW': '(拿掉 flightwake hook 後是空的)' })}`); }
+          else if (W.write(p, JSON.stringify(st, null, 2) + '\n')) log(`  edit ${rel} ← ${M({ en: 'flightwake hooks removed (the global install has them)', 'zh-TW': '拿掉 flightwake hook(全域安裝有)' })}`);
+        }
       } else if (inOther) {
         log(`  skip Stop hook${M({
           en: ` (already set in ${otherRel} — the other mode's install still applies)`,
@@ -798,7 +864,7 @@ export function install(o) {
         })}`);
       }
       // The trap check (A5): one PreToolUse entry, appended after any others and never rewritten; same other-mode rule
-      if (trapReady() && !o.plugin) {
+      if (trapReady() && !CLAUDE_FROM_PLUGIN) {
         const trapInOther = (() => { try { return existsSync(otherPath) && readFileSync(otherPath, 'utf8').includes('trap-check.mjs'); } catch { return false; } })();
         const pre = Array.isArray(settings.hooks.PreToolUse) ? settings.hooks.PreToolUse : null;
         if (trapInOther) {
@@ -905,7 +971,19 @@ export function install(o) {
   //     events; Stop takes a plain list of handlers (no matcher). One named entry of ours; other hooks are kept.
   //     The script tells Antigravity's Stop apart by its stdin (camelCase, conversationId) and answers
   //     `decision: "continue"`. Same --private rule as 4b.
-  if (ACTIVE.has('agy')) {
+  if (ACTIVE.has('agy') && COVERED.has('agy')) {
+    // --global: the agy plugin carries the Stop hook; take our named entry out of the repo's file (others kept)
+    const rel = AGY_HOOKS_REL;
+    const p = join(TARGET, ...rel.split('/'));
+    log(`  skip ${rel} Stop hook${FROM_GLOBAL}`);
+    let s = null;
+    try { s = JSON.parse(readFileSync(p, 'utf8')); } catch {}
+    if (s && typeof s === 'object' && !Array.isArray(s) && Object.hasOwn(s, AGY_HOOK_NAME) && JSON.stringify(s[AGY_HOOK_NAME]).includes('state-check.mjs')) {
+      delete s[AGY_HOOK_NAME];
+      if (!Object.keys(s).length) { if (W.rm(p)) log(`  rm   ${rel}${M({ en: ' (empty after removing the flightwake hook)', 'zh-TW': '(拿掉 flightwake hook 後是空的)' })}`); }
+      else if (W.write(p, JSON.stringify(s, null, 2) + '\n')) log(`  edit ${rel} ← ${M({ en: 'flightwake hook removed (the global install has it)', 'zh-TW': '拿掉 flightwake hook(全域安裝有)' })}`);
+    }
+  } else if (ACTIVE.has('agy')) {
     const rel = AGY_HOOKS_REL;
     const p = join(TARGET, ...rel.split('/'));
     let s = {};
@@ -994,10 +1072,28 @@ export function install(o) {
     // One table per instruction-file group; a platform without a file of its own (agy → codex) reads the group's
     // block. Dialect: the group's own platform when it is set up, else the first reader's. Each reader adds its note.
     const readersOf = (group) => [group, ...Object.keys(TABLE_GROUP).filter((x) => TABLE_GROUP[x] === group)].filter((x) => ACTIVE.has(x));
+    // --global: the block is committed and read on every machine, so it says where the skills come from and what to run
+    // when they are missing (a fresh clone, a machine without the global install) — never which machine has what
+    const GNOTE = {
+      codex: M({
+        en: 'Codex: the four skills come from the flightwake global plugin (mention one with `$fw-…`); the wrap-up reminder and the trap check stay in `.codex/hooks.json` — Codex asks you to trust them once.',
+        'zh-TW': 'Codex:四個 skill 來自 flightwake 全域 plugin(用 `$fw-…` 點名);收尾提醒與坑提示留在 `.codex/hooks.json`——Codex 首次會要你信任一次。',
+      }),
+      agy: M({
+        en: 'Antigravity (agy): the four skills and the wrap-up reminder come from the flightwake global plugin; trap rules are in `.agents/rules/`.',
+        'zh-TW': 'Antigravity(agy):四個 skill 與收尾提醒來自 flightwake 全域 plugin;坑規則在 `.agents/rules/`。',
+      }),
+      gemini: NOTE.gemini,
+    };
+    const GLOBAL_LINE = M({
+      en: 'This repo uses the flightwake global install. No `fw-coldstart` skill in your agent (a fresh clone, another machine)? Run `npx flightwake global install`, or `npx flightwake update --no-global` to keep a copy in this repo.',
+      'zh-TW': '這個 repo 用 flightwake 全域安裝。agent 裡沒有 `fw-coldstart` skill(剛 clone、換了機器)?跑 `npx flightwake global install`,或 `npx flightwake update --no-global` 在 repo 裡放一份。',
+    });
+    const markerAgents = PLATFORMS.filter((x) => ACTIVE.has(x)).join(',');
     const blockFor = (readers) => {
       const dialect = body.replace(/`\/(fw-[a-z]+)`/g, (_, s) => INVOKE[readers[0]](s)).trimEnd();
-      const notes = readers.map((r) => NOTE[r]).filter(Boolean).map((n) => `\n${n}`).join('');
-      return `${BEGIN} v${VERSION} lang=${LANG}${NOTES ? ' profile=notes' : ''}${o.plugin ? ' plugin=1' : ''} -->\n${dialect}${notes}\n${END}\n`;
+      const notes = [...readers.map((r) => (GLOBAL ? GNOTE : NOTE)[r]), ...(GLOBAL ? [GLOBAL_LINE] : [])].filter(Boolean).map((n) => `\n${n}`).join('');
+      return `${BEGIN} v${VERSION} lang=${LANG}${NOTES ? ' profile=notes' : ''}${o.plugin ? ' plugin=1' : ''}${GLOBAL ? ` global=1 agents=${markerAgents}` : ''} -->\n${dialect}${notes}\n${END}\n`;
     };
     for (const [name, rels] of Object.entries(GROUPS)) {
       const readers = readersOf(name);
@@ -1370,7 +1466,7 @@ ${makeM(L)({
 /**
  * After the mod is added (init --mod, update --mod, setup): what has to happen in Claude Code before it loads — start
  * at the repo root, accept trust, and restart a session that is already open (mods load at process start) — how to turn the role guard on (plugin
- * options are not read from project settings, so the installer cannot — TRAPS mod-options-not-read-from-project-settings),
+ * options are not read from project settings, so the installer cannot — TRAPS mod-not-loaded-restart-or-trust),
  * and, when the bottom gauge is on too, what each of the two shows.
  */
 export function printModNotes({ lang, gauge, log }) {

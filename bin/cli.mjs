@@ -37,7 +37,7 @@ const TARGET = process.cwd();
 const args = process.argv.slice(2);
 const cmd = args.find((a) => !a.startsWith('-')) ?? 'init';
 const VERSION = JSON.parse(readFileSync(join(FW_SRC, 'package.json'), 'utf8')).version;
-const COMMANDS = ['init', 'update', 'uninstall', 'roles', 'doctor', 'setup', 'fleet', 'traps'];
+const COMMANDS = ['init', 'update', 'uninstall', 'roles', 'doctor', 'setup', 'fleet', 'traps', 'global'];
 
 const log = (s) => console.log(s);
 /** Exit once stdout has drained: on a pipe stdout is asynchronous, and process.exit right after a large write (fleet /
@@ -74,10 +74,18 @@ if (cmd === 'update' && args.includes('--all') && !args.includes('--help') && !a
   await exitAfterFlush(code);
 }
 
+// global install|update|uninstall (bin/global.mjs): per-user plugins for Claude Code, Codex and agy. Runs from any folder.
+if (cmd === 'global' && !args.includes('--help') && !args.includes('-h')) {
+  const bad = args.filter((a) => a.startsWith('-') && !['--dry-run'].includes(a) && !a.startsWith('--lang=') && !a.startsWith('--agents='));
+  if (bad.length) { log(`⚠️  global: flag not recognized: ${bad.join(' ')} — nothing was written (available: --dry-run --lang=… --agents=claude,codex,agy)`); process.exit(1); }
+  const { runGlobal } = await import('./global.mjs');
+  await exitAfterFlush(runGlobal({ args, fwSrc: FW_SRC, version: VERSION, log }));
+}
+
 // Commands that install or remove reject a flag they do not know, before anything is read or written: a typo such as
 // --privat would otherwise install without the option it meant. roles, fleet and traps check their own flags.
 const KNOWN_FLAGS = {
-  install: ['--force', '--private', '--statusline', '--orca', '--mod', '--plugin', '--git-init', '--lang=', '--profile=', '--agents='],
+  install: ['--force', '--private', '--statusline', '--orca', '--mod', '--plugin', '--global', '--no-global', '--git-init', '--lang=', '--profile=', '--agents='],
   uninstall: ['--purge', '--lang='],
   doctor: ['--lang='],
 };
@@ -98,6 +106,9 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
   npx flightwake update | doctor | uninstall [--purge] | roles [install|apply [--dry-run]|card <id>|assign <repo>:<vendor> <id> [--add] [--dry-run]|remove]
   npx flightwake fleet [--json] [--all] [--root=<path>] [--prune [--days=N] [--dry-run]]   (runs anywhere; needs no repo)
   npx flightwake update --all [--dry-run]   run update in every repo in ~/.flightwake/registry.json (runs anywhere)
+  npx flightwake global install [--lang=…] [--agents=claude,codex,agy] [--dry-run] | global update | global uninstall
+                                   the skills and hooks once per user (each platform's own plugin system); then
+                                   init --global / update --global in a repo leaves its own copies out (runs anywhere)
   npx flightwake --version         print the installed version
   npx flightwake traps similar --name='<slug>' [--tags='…'] [--paths='…'] [--commands='…'] [--json] <<'EOF' … EOF | traps stats [--json] [--days=N] | traps forget [--dry-run] | traps rules [--dry-run]
   Run at the target repo root.
@@ -113,6 +124,9 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
               --profile=code|notes picks the obligation table (notes drops the tests/typecheck and schema/prod duties; default code);
               --orca adds the Orca collaboration block (opt-in add-on); --git-init creates the git repo first when there is none;
               --plugin: flightwake came as the Claude Code plugin — skip .claude/skills and the Claude Code hooks (the plugin has them);
+              --global: the skills and hooks come from \`npx flightwake global install\` for the platforms it covers on this
+              machine — the repo's own copies are left out (removed on update; Codex's hooks stay in .codex/hooks.json);
+              --no-global switches a --global repo back to a repo install;
               --mod installs the Claude Code mod into .claude/skills/flightwake-mod (opt-in; needs Claude Code 2.1.287+; skipped without claude)
   update      re-install with the options detected from the existing install (lang / statusline / private / profile) — the in-place upgrade; never asks.
               Installed add-ons are refreshed; --statusline / --mod / --orca add that add-on, --lang=… / --profile=… switch it
@@ -172,6 +186,8 @@ const flags = {
   orca: args.includes('--orca'),
   mod: args.includes('--mod'),
   plugin: args.includes('--plugin'),
+  global: args.includes('--global'),
+  noGlobal: args.includes('--no-global'),
   gitInit: args.includes('--git-init'),
   lang: langArg,
   profile: profileArg,

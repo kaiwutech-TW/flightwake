@@ -3046,5 +3046,74 @@ rc=0; out=$(FLIGHTWAKE_HOME="$UH2" node "$CLI" update --all 2>&1) || rc=$?
 [ "$st" = "$(shasum < "$TMP/ua-bad/.flightwake/STATE.md")" ] || fail "54 失敗的 repo 使用者資料不變"
 pass "54 update --all:逐 repo 升級、略過不存在/沒標記/已是這版、--dry-run 零寫入、點名重疊的未 commit 檔、不 commit、失敗非零、不收 per-repo 旗標"
 
+# 55. 全域模式(計畫 B):global install 產生三家的 plugin 並用各家指令安裝(codex/agy 用假指令記下參數);
+#     update --global 把 repo 裡 Claude Code 與 agy 的那份拿掉、Codex 的 hooks.json 一字不動;沒有全域安裝的機器 update 會補回 repo 那份;
+#     --no-global 回到 repo 安裝;agy plugin 的 Stop hook 在 repo 有自己那份時安靜;update --all 先刷新舊版的全域安裝;uninstall 點名 --global 的 repo
+GH="$TMP/g-home"; GB="$TMP/g-bin"; GC="$TMP/g-claude"; mkdir -p "$GH" "$GB" "$GC"
+for b in codex agy; do printf '#!/bin/sh\necho "%s $*" >> "%s/calls.log"\n' "$b" "$TMP/g" > "$GB/$b"; chmod +x "$GB/$b"; done
+mkdir -p "$TMP/g"
+gx() { FLIGHTWAKE_HOME="$GH" CLAUDE_CONFIG_DIR="$GC" PATH="$GB:$PATH" node "$CLI" "$@"; }
+cd "$TMP"
+out=$(gx global install --agents=claude,codex,agy --dry-run) || fail "55 --dry-run 應退出 0(out: $out)"
+[ ! -e "$GC/skills/flightwake" ] && [ ! -e "$GH/global" ] && [ ! -e "$TMP/g/calls.log" ] || fail "55 --dry-run 不得寫入或執行"
+out=$(gx global install --lang=zh-TW --agents=claude,codex,agy) || fail "55 global install 應退出 0(out: $out)"
+for f in .claude-plugin/plugin.json hooks/hooks.json hooks/state-check.mjs hooks/trap-check.mjs hooks/traps-core.mjs skills/fw-coldstart/SKILL.md FLIGHTWAKE-GLOBAL; do
+  [ -f "$GC/skills/flightwake/$f" ] || fail "55 Claude Code plugin 缺 $f"
+done
+grep -q "^const LANG = 'zh-TW';" "$GC/skills/flightwake/hooks/state-check.mjs" || fail "55 hook 腳本要蓋上語言"
+[ -f "$GH/global/codex/.agents/plugins/marketplace.json" ] && [ -f "$GH/global/codex/flightwake/.codex-plugin/plugin.json" ] || fail "55 Codex marketplace 與 plugin"
+[ ! -e "$GH/global/codex/flightwake/hooks" ] && ! grep -q hooks "$GH/global/codex/flightwake/.codex-plugin/plugin.json" || fail "55 Codex plugin 只放 skill(hook 信任會隨更新失效)"
+grep -q 'PLUGIN_ROOT/hooks/state-check.mjs\\" --plugin' "$GH/global/agy/flightwake/hooks.json" || fail "55 agy plugin 的 Stop hook"
+grep -q "codex plugin marketplace add $GH/global/codex" "$TMP/g/calls.log" && grep -q 'codex plugin add flightwake@flightwake-global' "$TMP/g/calls.log" \
+  && grep -q "agy plugin install $GH/global/agy/flightwake" "$TMP/g/calls.log" || fail "55 應以各家指令安裝($(cat "$TMP/g/calls.log"))"
+node -e "const g=require('$GH/global/global.json'); if(g.lang!=='zh-TW'||g.agents.join()!=='claude,codex,agy') process.exit(1)" || fail "55 global.json"
+# 別人的同名資料夾不覆蓋
+mkdir -p "$TMP/g-claude2/skills/flightwake" && echo mine > "$TMP/g-claude2/skills/flightwake/README"
+rc=0; out=$(FLIGHTWAKE_HOME="$TMP/g-home2" CLAUDE_CONFIG_DIR="$TMP/g-claude2" node "$CLI" global install --agents=claude 2>&1) || rc=$?
+[ "$rc" -ne 0 ] && [ "$(cat "$TMP/g-claude2/skills/flightwake/README")" = mine ] || fail "55 沒有 FLIGHTWAKE-GLOBAL 的資料夾不得覆蓋(out: $out)"
+# repo:先 repo 安裝,再 update --global
+newrepo "$TMP/g-repo" >/dev/null
+gx init --lang=zh-TW --agents=claude,codex,agy >/dev/null && git add -A && git commit -qm base
+echo '{"keep":1}' > /dev/null
+codex_before=$(shasum < .codex/hooks.json)
+out=$(gx update --global) || fail "55 update --global 應退出 0(out: $out)"
+[ ! -e .claude/skills/fw-coldstart ] && [ ! -e .agents/skills/fw-coldstart ] && [ ! -e .agents/hooks.json ] && [ ! -e .claude/settings.json ] || fail "55 Claude Code 與 agy 的 repo 那份要拿掉(out: $out)"
+[ "$codex_before" = "$(shasum < .codex/hooks.json)" ] || fail "55 Codex 的 hooks.json 不得改動(改了信任會掉)"
+grep -q 'flightwake:begin v[0-9.]* lang=zh-TW global=1 agents=claude,codex,agy -->' AGENTS.md && grep -q 'npx flightwake update --no-global' AGENTS.md || fail "55 標記與 clone 提示"
+gx doctor >/dev/null || fail "55 doctor 在全域 repo 應通過($(gx doctor))"
+git add -A && git commit -qm global
+gx update >/dev/null && [ -z "$(git status --porcelain)" ] || fail "55 再跑 update 應不變($(git status --porcelain))"
+# 沒有全域安裝的機器:補回 repo 那份(標記不變)
+out=$(FLIGHTWAKE_HOME="$TMP/g-none" node "$CLI" update) || fail "55 沒有全域安裝時 update 應退出 0"
+echo "$out" | grep -q '這台機器沒有全域安裝' && [ -f .claude/skills/fw-coldstart/SKILL.md ] && [ -f .agents/skills/fw-coldstart/SKILL.md ] && grep -q flightwake-state-check .agents/hooks.json || fail "55 沒有全域安裝時要補回 repo 那份(out: $out)"
+grep -q 'global=1' CLAUDE.md || fail "55 標記保留 global=1"
+git checkout -q . && git clean -qfd
+# agy plugin hook:repo 有自己那份就安靜
+for i in 1 2 3; do git commit -q --allow-empty -m "e$i"; done
+AH="$GH/global/agy/flightwake/hooks/state-check.mjs"
+out=$(cd "$GH/global/agy/flightwake" && echo "{\"conversationId\":\"g1\",\"workspacePaths\":[\"$TMP/g-repo\"]}" | node "$AH" --plugin)
+echo "$out" | grep -q '"decision":"continue"' || fail "55 agy plugin hook 應提醒(out: $out)"
+mkdir -p .agents && echo '{"flightwake-state-check":{"Stop":[{"type":"command","command":"node \"$(git rev-parse --show-toplevel)/.flightwake/hooks/state-check.mjs\""}]}}' > .agents/hooks.json
+out=$(cd "$GH/global/agy/flightwake" && echo "{\"conversationId\":\"g2\",\"workspacePaths\":[\"$TMP/g-repo\"]}" | node "$AH" --plugin)
+[ -z "$out" ] || fail "55 repo 有自己的 agy hook 時 plugin 那份要安靜(out: $out)"
+rm .agents/hooks.json
+# --no-global:回到 repo 安裝
+gx update --no-global >/dev/null
+[ -f .claude/skills/fw-coldstart/SKILL.md ] && grep -q state-check .claude/settings.json && grep -q flightwake-state-check .agents/hooks.json && ! grep -q 'global=1' CLAUDE.md || fail "55 --no-global 回到 repo 安裝"
+gx update --global >/dev/null && [ -z "$(git status --porcelain)" ] || fail "55 --global 再切回來應與上次 commit 相同($(git status --porcelain))"
+# update --all 先刷新舊版的全域安裝
+sed -i.bak 's/"version": "[0-9.]*"/"version": "0.0.1"/' "$GH/global/global.json" && rm "$GH/global/global.json.bak"
+cd "$TMP"; out=$(gx update --all) || fail "55 update --all 應退出 0(out: $out)"
+echo "$out" | grep -q "✓  global install 0.0.1 → $want" && grep -q "\"version\": \"$want\"" "$GH/global/global.json" || fail "55 update --all 應刷新全域安裝(out: $out)"
+# uninstall:三家移除、點名 --global 的 repo
+: > "$TMP/g/calls.log"
+out=$(gx global uninstall) || fail "55 global uninstall 應退出 0(out: $out)"
+[ ! -e "$GC/skills/flightwake" ] && [ ! -e "$GH/global/global.json" ] || fail "55 uninstall 要拿掉 plugin 與 global.json"
+grep -q 'codex plugin remove flightwake@flightwake-global' "$TMP/g/calls.log" && grep -q 'codex plugin marketplace remove flightwake-global' "$TMP/g/calls.log" && grep -q 'agy plugin uninstall flightwake' "$TMP/g/calls.log" || fail "55 uninstall 應以各家指令移除"
+echo "$out" | grep -q "$TMP/g-repo" && echo "$out" | grep -q 'update --no-global' || fail "55 uninstall 要點名用 --global 的 repo(out: $out)"
+rc=0; gx global install --agents=gemini >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 0 ] || fail "55 全域模式不收 gemini"
+rc=0; gx global install --bogus >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 0 ] || fail "55 不認得的旗標要擋"
+pass "55 全域模式:三家 plugin 產生與安裝、Codex 只放 skill、update --global 拿掉 repo 那份且不動 .codex/hooks.json、沒全域的機器補回、--no-global、agy hook 去重、update --all 刷新全域、uninstall 點名 repo"
+
 echo ""
 echo "✅ smoke 全過"
