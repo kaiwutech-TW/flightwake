@@ -1,8 +1,8 @@
 ---
-updated: 2026-11-15
+updated: 2026-11-17
 updated_by: Claude Code (Opus 5.5)
-latest_record: records/261115-update-all-global-probe.md
-health: yellow  # smoke 54 節全過、update --all 實跑 29 repo 0 失敗、探針已清除且設定與備份相同;黃燈只因 TRAPS active 22 條 > 20(Kai 暫緩壓實)
+latest_record: records/261117-global-mode.md
+health: green  # smoke 55 節全過(exit 0)、doctor 失敗 0 提醒 0、TRAPS 壓實回 20 條;全域模式未在 Kai 本機實裝、未在真 session 驗(見進行中)
 ---
 <!-- flightwake STATE — 永遠短、永遠新。新 session 的第一站。 -->
 <!-- 規則:只寫「現在」與「下一步」;歷史去 records/,決策去 DECISIONS.md。 -->
@@ -20,11 +20,13 @@ npm latest 是 **v0.19.0**(2026-11-11,mod 0.5.0;發佈證據見 [[261111-release
 
 **2026-11-15**([[261115-update-all-global-probe]]):`npx flightwake update --all [--dry-run]`(未發版,CHANGELOG `[Unreleased]`)照 registry 升級所有 repo,已在 Kai 本機 29 個 repo 實跑(變更待各自 commit)。計畫 B 全域模式:探針證實三家都有 plugin 系統;Codex 的 plugin hook 每次更新都要重新信任,所以 Codex 只放 skill(`docs/plans/global-mode.md`,DECISIONS 2026-11-15 兩條,TRAPS `codex-plugin-hook-trust-covers-whole-plugin`)。
 
+**2026-11-17**([[261117-global-mode]]):**全域模式實作完成(未發版)**:`npx flightwake global install|update|uninstall` 與 `init/update --global|--no-global`;Claude Code 改走 `~/.claude/skills/flightwake`(skills-dir plugin,DECISIONS 2026-11-17)、Codex 本機 marketplace 只放 skill、agy `plugin install`;三家真 CLI 在隔離 home 驗過。TRAPS 壓實 22 → 20(Kai 放行)。
+
 **展示網站**:四語 Astro 網站在 Cloudflare Pages(Direct Upload),2026-11-11 改版並於 0.19.0 再部署：交接句與安裝指令在首屏、`/` 改英文(繁中在 `/zh-TW/`);證據見 [[261111-a5-trap-check]],指令見 `website/README.md`。2026-11-11 開了 Cloudflare Web Analytics(Pages 專案的開關，Cloudflare 部署時自動插入 beacon,不用 cookie;數字在 Pages 專案 →「指標」→ Web Analytics)。
 
 # 進行中(未完成勿刪)
 
-- **全域模式(計畫 B)待實作**:探針完成(Codex 只把 skill 放 plugin、hook 留 repo;Claude Code 與 agy 的 skills 與 hooks 都放 plugin),下一步寫 `global install/update/uninstall` 與 `init --global`,見 `docs/plans/global-mode.md`。
+- **全域模式待實裝與真 session 驗證**:程式與 smoke 完成,但 `global install` 會寫 Kai 的 `~/.claude/skills`、`~/.codex/config.toml` 與 agy plugin 資料夾——先問 Kai。實裝後三家各開新 session:skill 叫得到、Claude Code/agy 收尾提醒只響一次。`setup` 是否推薦全域模式待 Kai 決定(`docs/plans/global-mode.md` 末節)。
 - **仍未驗**:F7 blocked 的直接觀察(今天只有間接證據);權限對話框按「否」不被記;`/fw-fleet` 四語輸出;Codex hook trust 的 bypass 對照;spend 熱重載後「token 不明」但費用有值。
 - **小 bug 不修**(維護模式):面板「本 session」列寫死工作中(`features/panel.ts` 的 `isSelf ? 'working'`)。
 - 慣例演進採讀取端容忍(DECISIONS 2026-07-18),容忍不了時再議遷移工具。
@@ -33,6 +35,6 @@ npm latest 是 **v0.19.0**(2026-11-11,mod 0.5.0;發佈證據見 [[261111-release
 
 1. **[Kai] 對外推廣**(計畫 C):2026-11-11 已發 YouTube 四支、README 與網站影片、X 串文、Reddit 兩個每週串的留言、Threads、IG Reel、FB 專頁 Reel(連結見 [[261111-release-019]])。接下來:Reddit 獨立經驗文要等帳號有 karma 或改用個人帳號。文案 Kai 本人寫，實作者只做事實核對、不改寫。
 2. **[Kai]** 舊待決:roles 座位設計對只有 AGENTS.md 的 repo 的影響、`~/.claude/projects` 下的 scratch session 資料夾是否刪除;`~/.codex/config.toml` 裡兩條 `/Users/Shared/fw-demo/shop-api` 的信任設定與 `/Users/Shared/fw-demo` 是否清掉(錄影用，備份 `config.toml.bak`)。
-3. **[Kai] TRAPS 壓實**:active 22 條 > 20;提案是把 `codex-hook-entry-change-silently-untrusted` 併進 `codex-project-trust`。Kai 2026-11-11 說「先不用」。
+3. **[Kai] 全域模式實裝 + 發版**:同意後在本機跑 `npx flightwake global install`,再對要用的 repo 跑 `update --global`;之後發 0.20.0(update --all + 全域模式)。
 4. 未驗證平台:Windows(含 Intl 語系)、Linux Intl、Gemini CLI hook 真機。根目錄 plugin 補 icon(只影響官方目錄上架)。
 5. 低優先:SCOPE+ 格式向使用者確認、向使用者要「最近重複踩到的 trap」驗證 confidence 三型、範例 repo。
