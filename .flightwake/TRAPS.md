@@ -11,6 +11,7 @@ status: active
 tags: [codex, hooks, plugin, trust, global]
 discovered: 2026-11-15
 confidence: confirmed
+paths: ["bin/global.mjs"]
 retire_when: "Codex 的 plugin hook 信任不再含整個 plugin 的內容雜湊,或更新後會主動要求重新信任"
 ---
 
@@ -22,7 +23,7 @@ retire_when: "Codex 的 plugin hook 信任不再含整個 plugin 的內容雜湊
 ---
 name: codex-hook-entry-change-silently-untrusted
 type: gotcha
-status: active
+status: superseded
 tags: [codex, hooks, trust, install]
 discovered: 2026-11-11
 confidence: probable
@@ -30,6 +31,7 @@ paths: ["bin/install.mjs", ".codex/hooks.json"]
 retire_when: "Codex 在 hook 條目改變後會於啟動時主動要求重新信任"
 ---
 
+**已併入** [[codex-project-trust]](2026-11-17 壓實)。
 **症狀**:改了 `.codex/hooks.json` 裡某個 hook 條目(例如加 `"timeout": 5`)後重開 Codex:啟動時沒有任何提示,那個 hook 就不再執行;只有 `/hooks` 顯示「1 hook needs review before it can run」(PreToolUse:Installed 3 · Active 2 · Review 1)。只改 hook 腳本檔的內容則照常執行,不必重新信任。
 **根因**:Codex 0.167.0 把信任存在 `~/.codex/config.toml` 的 `[hooks.state."<repo>/.codex/hooks.json:<事件>:<群組序號>:<hook 序號>"] trusted_hash`;條目內容變了雜湊就對不上,序號變了鍵就對不上,兩者都讓那一條變回未信任。腳本檔不在雜湊裡。
 **繞法**:安裝器對 `.codex/hooks.json` 只在該事件的**最後**附加自己那一組,不重排、不改既有條目;自己那一條的指令字串固定,`update` 只換腳本內容。對使用者:hook 突然沒作用時,先在 Codex 開 `/hooks` 看有沒有 needs review。
@@ -91,37 +93,37 @@ paths: ["mods/flightwake/hooks/features/fleet.ts", "mods/flightwake/tests/fleet.
 name: mod-not-loaded-restart-or-trust
 type: gotcha
 status: active
-tags: [mods, claude-code, plugin-loader, install, doctor, session, plugin, trust, headless]
+tags: [mods, claude-code, plugin-loader, install, doctor, session, plugin, trust, headless, config, installer]
 discovered: 2026-10-05
 confidence: confirmed
-paths: ["bin/install.mjs", "docs/mod*.md", "mods/flightwake/**"]
+paths: ["bin/install.mjs", "docs/mod*.md", "mods/flightwake/**", "mods/**"]
 commands: ["npx flightwake init --mod", "npx flightwake update", "npx flightwake setup"]
 ---
 
-**症狀**:mod 裝好了卻沒載入:正在跑的 session 要重開,`.claude/skills/` 下的 mod 要先信任資料夾(`claude -p` 不載)。[[mod-installed-into-running-session-is-invisible-until-restart]] 在本 repo `update`/`init --mod` 裝好 `.claude/skills/flightwake-mod/` 後,`doctor` 回報 `ok flightwake-mod v0.1.0`、`Claude Code 2.1.294(mod 需要 2.1.287 以上)`、失敗 0,但正在用的 Claude Code session 裡什麼都沒變:沒有 `/fw-mod`、`/fw-log`,system prompt 沒有 STATE 快照,輸入框上方沒有 band——看起來像 mod 壞了。 ／ [[project-skills-dir-mod-needs-trust]] mod 放在暫存 repo 的 `.claude/skills/flightwake-mod/`,`claude -p` 跑起來完全沒載入(沒有系統提示區段、沒有 /fw-log,debug log 也沒提到它);同一資料夾以互動模式接受工作區信任後,立刻以 `flightwake-mod@skills-dir` 載入。
-**根因**:[[mod-installed-into-running-session-is-invisible-until-restart]] hooks module 只在 Claude Code **程序啟動時**載入;`.claude/skills/` 不是熱監看的資料夾(只有 `~/.claude/dev-mods/<session>/` 與 `--plugin-dir` 會熱重載)。這次的 session 程序(pid 72962,`~/.claude/sessions/72962.json`)是 2026-10-04 以 2.1.289 啟動的,mod 2026-10-09 03:34 才裝進去;同一資料夾用新程序實跑(`claude -p --debug-file`,2.1.294)debug log 就有 `hooks module flightwake-mod@skills-dir loaded` 與 `plugin.register: flightwake-mod … admitted`。坐實:舊 session 無 `/fw-mod`、無快照段;2026-10-09 重開 session 後 `/fw-mod` 列出五項且 stateInject 回報「已在本 session 注入 STATE」——同一資料夾、同一安裝,只差程序重啟。 ／ [[project-skills-dir-mod-needs-trust]] 專案 skills 目錄的外掛只在資料夾**已受信任**時採用;`-p` 跳過信任對話框但不等於授予信任(與 Astra 審查的警告一致)。只觀察一組對照(同資料夾、信任前 -p 不載、信任後互動載入),2026-10-19 補上信任後 `-p` 的對照,見佐證。
-**解法/繞法**:[[mod-installed-into-running-session-is-invisible-until-restart]] 裝完 mod 要**重開 Claude Code session**(從 repo 根目錄、同一個已信任的資料夾),再跑 `/fw-mod` 確認。安裝器那一半已補(2026-10-11,安裝/升級流程修正這輪,b4db041):`printModNotes` 在 init / `update --mod` / setup 加裝 mod 時都印「已開著的 Claude Code 要結束、從 repo 根目錄重開」,setup 的 mod 列也寫明;`doctor` 那一半仍待補(它只說用 `/fw-mod` 確認有載入,沒提重開)。另注意:就算載入了,band 在 `statusline.mjs` 是生效中狀態列時刻意安靜,所以「看不到東西」不等於沒載入——`/fw-mod` 才是判準。 ／ [[project-skills-dir-mod-needs-trust]] 驗收真機載入要用互動 session 並接受信任(或改 `--plugin-dir` 驗功能,但那驗不到 skills-dir 路徑);文件與安裝器要說明「首次需信任此資料夾」。
-**佐證**:[[mod-installed-into-running-session-is-invisible-until-restart]] `~/.claude/sessions/72962.json`(procStart Oct 4 16:22、version 2.1.289);`.claude/skills/flightwake-mod/hooks` mtime Oct 9 03:34;scratchpad `dbg.txt` 第 452、459 行(2026-10-09 headless 實跑);plugin-authoring skill 說明「hot reloading」只及於 dev-mods 與 `--plugin-dir` ／ [[project-skills-dir-mod-needs-trust]] records/261005-flightwake-mod.md「真機載入」(load-debug.log vs load-debug4.log);2026-10-19 複驗(Claude Code 2.1.303,同版 mod):未信任暫存 repo 的 `claude -p` debug log 完全沒有 flightwake-mod(4 個專案 skill 照常載入),已信任的本 repo `claude -p` 有 `hooks module flightwake-mod@skills-dir loaded` 與 `plugin.register … admitted`;`-p` 跑完也沒有替暫存資料夾寫入信任紀錄
+**症狀**:mod 裝好了卻沒載入:正在跑的 session 要重開,`.claude/skills/` 下的 mod 要先信任資料夾(`claude -p` 不載)。[[mod-installed-into-running-session-is-invisible-until-restart]] 在本 repo `update`/`init --mod` 裝好 `.claude/skills/flightwake-mod/` 後,`doctor` 回報 `ok flightwake-mod v0.1.0`、`Claude Code 2.1.294(mod 需要 2.1.287 以上)`、失敗 0,但正在用的 Claude Code session 裡什麼都沒變:沒有 `/fw-mod`、`/fw-log`,system prompt 沒有 STATE 快照,輸入框上方沒有 band——看起來像 mod 壞了。 ／ [[project-skills-dir-mod-needs-trust]] mod 放在暫存 repo 的 `.claude/skills/flightwake-mod/`,`claude -p` 跑起來完全沒載入(沒有系統提示區段、沒有 /fw-log,debug log 也沒提到它);同一資料夾以互動模式接受工作區信任後,立刻以 `flightwake-mod@skills-dir` 載入。 ／ [[mod-options-not-read-from-project-settings]] 暫存 repo 的 `.claude/settings.json` 寫了 `pluginConfigs["flightwake-mod"].options.roleGuard = true`,角色守門卻沒開;換成 `--settings` 檔、鍵寫 `flightwake-mod` 也沒開(從 `.claude/skills/` 載入時)。
+**根因**:[[mod-installed-into-running-session-is-invisible-until-restart]] hooks module 只在 Claude Code **程序啟動時**載入;`.claude/skills/` 不是熱監看的資料夾(只有 `~/.claude/dev-mods/<session>/` 與 `--plugin-dir` 會熱重載)。這次的 session 程序(pid 72962,`~/.claude/sessions/72962.json`)是 2026-10-04 以 2.1.289 啟動的,mod 2026-10-09 03:34 才裝進去;同一資料夾用新程序實跑(`claude -p --debug-file`,2.1.294)debug log 就有 `hooks module flightwake-mod@skills-dir loaded` 與 `plugin.register: flightwake-mod … admitted`。坐實:舊 session 無 `/fw-mod`、無快照段;2026-10-09 重開 session 後 `/fw-mod` 列出五項且 stateInject 回報「已在本 session 注入 STATE」——同一資料夾、同一安裝,只差程序重啟。 ／ [[project-skills-dir-mod-needs-trust]] 專案 skills 目錄的外掛只在資料夾**已受信任**時採用;`-p` 跳過信任對話框但不等於授予信任(與 Astra 審查的警告一致)。只觀察一組對照(同資料夾、信任前 -p 不載、信任後互動載入),2026-10-19 補上信任後 `-p` 的對照,見佐證。 ／ [[mod-options-not-read-from-project-settings]] Claude Code 2.1.289 只從 user / `--settings` / managed 設定讀外掛選項,**不讀專案設定**(debug log 原文:`no pluginConfigs["flightwake-mod@skills-dir"].options in user, --settings or managed settings (project settings are not read)`);且鍵依載入方式而異:`.claude/skills/` 載入是 `<name>@skills-dir`,`--plugin-dir` 是 `<name>` 或 `<name>@inline`。
+**解法/繞法**:[[mod-installed-into-running-session-is-invisible-until-restart]] 裝完 mod 要**重開 Claude Code session**(從 repo 根目錄、同一個已信任的資料夾),再跑 `/fw-mod` 確認。安裝器那一半已補(2026-10-11,安裝/升級流程修正這輪,b4db041):`printModNotes` 在 init / `update --mod` / setup 加裝 mod 時都印「已開著的 Claude Code 要結束、從 repo 根目錄重開」,setup 的 mod 列也寫明;`doctor` 那一半仍待補(它只說用 `/fw-mod` 確認有載入,沒提重開)。另注意:就算載入了,band 在 `statusline.mjs` 是生效中狀態列時刻意安靜,所以「看不到東西」不等於沒載入——`/fw-mod` 才是判準。 ／ [[project-skills-dir-mod-needs-trust]] 驗收真機載入要用互動 session 並接受信任(或改 `--plugin-dir` 驗功能,但那驗不到 skills-dir 路徑);文件與安裝器要說明「首次需信任此資料夾」。 ／ [[mod-options-not-read-from-project-settings]] 文件教使用者在 `/config` 或 `~/.claude/settings.json` 用 `flightwake-mod@skills-dir` 鍵設定;安裝器(後續)不能靠寫專案 settings 幫使用者開 F5——這是每人一份的選擇。
+**佐證**:[[mod-installed-into-running-session-is-invisible-until-restart]] `~/.claude/sessions/72962.json`(procStart Oct 4 16:22、version 2.1.289);`.claude/skills/flightwake-mod/hooks` mtime Oct 9 03:34;scratchpad `dbg.txt` 第 452、459 行(2026-10-09 headless 實跑);plugin-authoring skill 說明「hot reloading」只及於 dev-mods 與 `--plugin-dir` ／ [[project-skills-dir-mod-needs-trust]] records/261005-flightwake-mod.md「真機載入」(load-debug.log vs load-debug4.log);2026-10-19 複驗(Claude Code 2.1.303,同版 mod):未信任暫存 repo 的 `claude -p` debug log 完全沒有 flightwake-mod(4 個專案 skill 照常載入),已信任的本 repo `claude -p` 有 `hooks module flightwake-mod@skills-dir loaded` 與 `plugin.register … admitted`;`-p` 跑完也沒有替暫存資料夾寫入信任紀錄 ／ [[mod-options-not-read-from-project-settings]] records/261005-flightwake-mod.md「真機載入」;兩次 debug log 對照(鍵 `flightwake-mod` 不生效、`flightwake-mod@skills-dir` 生效並實際擋下寫入)
 **補充**:要重開只確定適用於**新裝**的 mod 資料夾;已載入的 mod 檔案被改動,會在同一個 session 內重新載入(2.1.296 實測,module memory 歸零),細節在 [[mod-installed-into-running-session-is-invisible-until-restart]]。
-**合併**:2026-11-10 壓實由 [[mod-installed-into-running-session-is-invisible-until-restart]]、[[project-skills-dir-mod-needs-trust]] 合併;各來源的完整原文留在那幾條(已標 superseded)。把握度取最低的那條。
+**合併**:2026-11-10 壓實由 [[mod-installed-into-running-session-is-invisible-until-restart]]、[[project-skills-dir-mod-needs-trust]] 合併;各來源的完整原文留在那幾條(已標 superseded)。把握度取最低的那條。 2026-11-17 再併入 [[mod-options-not-read-from-project-settings]]。
 
 
 ---
 name: codex-project-trust
 type: gotcha
 status: active
-tags: [codex, trust, subagents, config, orca, side-effect]
+tags: [codex, trust, subagents, config, orca, side-effect, hooks, install]
 discovered: 2026-09-28
 confidence: probable
-paths: ["bin/roles.mjs", "bin/install.mjs"]
+paths: ["bin/roles.mjs", "bin/install.mjs", ".codex/hooks.json"]
 commands: ["orca orchestration worker-start"]
 ---
 
-**症狀**:Codex 的專案信任清單:要精確路徑才算數,而 Orca 的 worker-start 會自己寫進去。[[codex-project-trust-exact-path]] repo 有有效的 `.codex/agents/fw-x.toml`,Codex 的 spawn 工具卻沒有 `agent_type` 欄位,叫不出自訂角色;`~/` 明明已在 `~/.codex/config.toml` 設成 trusted。 ／ [[orca-worker-start-writes-codex-trust]] 用 `orca orchestration worker-start --agent codex` 在一個未受信任的 repo 啟動 worker 後,`~/.codex/config.toml` 多了 `[projects."<repo>"] trust_level = "trusted"`。
-**根因**:[[codex-project-trust-exact-path]] 專案層(`.codex/`)只在**該 git repo 的精確路徑**受信任時才載入;上層目錄受信任不涵蓋底下新建的 git repo(`codex app-server` 的 `config/read` 顯示 project layer disabledReason 要求精確路徑)。另外 `-c 'projects."/path".trust_level="trusted"'` 這種 dotted 寫法在 0.157.1 會把引號留進 key,等於沒設;單次 override 要用 inline table:`-c 'projects={"/path"={trust_level="trusted"}}'`。 ／ [[orca-worker-start-writes-codex-trust]] 推測是 Orca 的 worker 啟動流程自動確認信任(worker 本身回報沒改設定);未追原始碼。
-**解法/繞法**:[[codex-project-trust-exact-path]] 確認實際工作的 repo(含 Orca worktree 路徑,例如 `workspaces/<repo>/<name>`)各自在信任清單裡;驗收看 agent_type 清單與一次真的 spawn,不是看 TOML 存在。 ／ [[orca-worker-start-writes-codex-trust]] 在暫存/測試 repo 用 worker-start 後,檢查並移除多出的信任項;不要宣稱 worker-start 零設定寫入。也因此 Orca 管理過的 repo 通常已受信任,而沒跑過 worker 的 worktree 路徑可能沒有。
-**佐證**:[[codex-project-trust-exact-path]] docs/plans/roles-v2.codex-probe.md §1.1(A/B/C 對照,threads 01a0e3a0… / 01a0e3a1… / 01a0e3a2…) ／ [[orca-worker-start-writes-codex-trust]] docs/plans/roles-v2.codex-probe.md §4(Run run_2519f2f6a349,已比對 SHA-256 復原)
-**合併**:2026-11-10 壓實由 [[codex-project-trust-exact-path]]、[[orca-worker-start-writes-codex-trust]] 合併;各來源的完整原文留在那幾條(已標 superseded)。把握度取最低的那條。
+**症狀**:Codex 的專案信任清單:要精確路徑才算數,而 Orca 的 worker-start 會自己寫進去。[[codex-project-trust-exact-path]] repo 有有效的 `.codex/agents/fw-x.toml`,Codex 的 spawn 工具卻沒有 `agent_type` 欄位,叫不出自訂角色;`~/` 明明已在 `~/.codex/config.toml` 設成 trusted。 ／ [[orca-worker-start-writes-codex-trust]] 用 `orca orchestration worker-start --agent codex` 在一個未受信任的 repo 啟動 worker 後,`~/.codex/config.toml` 多了 `[projects."<repo>"] trust_level = "trusted"`。 ／ [[codex-hook-entry-change-silently-untrusted]] 改了 `.codex/hooks.json` 裡某個 hook 條目(例如加 `"timeout": 5`)後重開 Codex:啟動時沒有任何提示,那個 hook 就不再執行;只有 `/hooks` 顯示「1 hook needs review before it can run」(PreToolUse:Installed 3 · Active 2 · Review 1)。只改 hook 腳本檔的內容則照常執行,不必重新信任。
+**根因**:[[codex-project-trust-exact-path]] 專案層(`.codex/`)只在**該 git repo 的精確路徑**受信任時才載入;上層目錄受信任不涵蓋底下新建的 git repo(`codex app-server` 的 `config/read` 顯示 project layer disabledReason 要求精確路徑)。另外 `-c 'projects."/path".trust_level="trusted"'` 這種 dotted 寫法在 0.157.1 會把引號留進 key,等於沒設;單次 override 要用 inline table:`-c 'projects={"/path"={trust_level="trusted"}}'`。 ／ [[orca-worker-start-writes-codex-trust]] 推測是 Orca 的 worker 啟動流程自動確認信任(worker 本身回報沒改設定);未追原始碼。 ／ [[codex-hook-entry-change-silently-untrusted]] Codex 0.167.0 把信任存在 `~/.codex/config.toml` 的 `[hooks.state."<repo>/.codex/hooks.json:<事件>:<群組序號>:<hook 序號>"] trusted_hash`;條目內容變了雜湊就對不上,序號變了鍵就對不上,兩者都讓那一條變回未信任。腳本檔不在雜湊裡。
+**解法/繞法**:[[codex-project-trust-exact-path]] 確認實際工作的 repo(含 Orca worktree 路徑,例如 `workspaces/<repo>/<name>`)各自在信任清單裡;驗收看 agent_type 清單與一次真的 spawn,不是看 TOML 存在。 ／ [[orca-worker-start-writes-codex-trust]] 在暫存/測試 repo 用 worker-start 後,檢查並移除多出的信任項;不要宣稱 worker-start 零設定寫入。也因此 Orca 管理過的 repo 通常已受信任,而沒跑過 worker 的 worktree 路徑可能沒有。 ／ [[codex-hook-entry-change-silently-untrusted]] 安裝器對 `.codex/hooks.json` 只在該事件的**最後**附加自己那一組,不重排、不改既有條目;自己那一條的指令字串固定,`update` 只換腳本內容。對使用者:hook 突然沒作用時,先在 Codex 開 `/hooks` 看有沒有 needs review。
+**佐證**:[[codex-project-trust-exact-path]] docs/plans/roles-v2.codex-probe.md §1.1(A/B/C 對照,threads 01a0e3a0… / 01a0e3a1… / 01a0e3a2…) ／ [[orca-worker-start-writes-codex-trust]] docs/plans/roles-v2.codex-probe.md §4(Run run_2519f2f6a349,已比對 SHA-256 復原) ／ [[codex-hook-entry-change-silently-untrusted]] `docs/plans/tripwire-hook.probe.md` Q3(同一 session 對照:只改腳本 → 兩個 hook 都跑;改 h1 條目 → 只有 h2 跑,`/hooks` 顯示 Review 1)。只做了一次對照,沒重複;新加的 hook 在第一次開啟時有提示,所以「默默」只發生在改動之後。
+**合併**:2026-11-10 壓實由 [[codex-project-trust-exact-path]]、[[orca-worker-start-writes-codex-trust]] 合併;各來源的完整原文留在那幾條(已標 superseded)。把握度取最低的那條。 2026-11-17 再併入 [[codex-hook-entry-change-silently-untrusted]]。
 
 
 ---
@@ -465,13 +467,14 @@ paths: ["mods/**", "hooks/*.mjs"]
 ---
 name: mod-options-not-read-from-project-settings
 type: gotcha
-status: active
+status: superseded
 tags: [claude-code, mods, plugin, config, installer]
 discovered: 2026-10-05
 confidence: confirmed
 paths: ["mods/**"]
 ---
 
+**已併入** [[mod-not-loaded-restart-or-trust]](2026-11-17 壓實)。
 **症狀**:暫存 repo 的 `.claude/settings.json` 寫了 `pluginConfigs["flightwake-mod"].options.roleGuard = true`,角色守門卻沒開;換成 `--settings` 檔、鍵寫 `flightwake-mod` 也沒開(從 `.claude/skills/` 載入時)。
 **根因**:Claude Code 2.1.289 只從 user / `--settings` / managed 設定讀外掛選項,**不讀專案設定**(debug log 原文:`no pluginConfigs["flightwake-mod@skills-dir"].options in user, --settings or managed settings (project settings are not read)`);且鍵依載入方式而異:`.claude/skills/` 載入是 `<name>@skills-dir`,`--plugin-dir` 是 `<name>` 或 `<name>@inline`。
 **解法/繞法**:文件教使用者在 `/config` 或 `~/.claude/settings.json` 用 `flightwake-mod@skills-dir` 鍵設定;安裝器(後續)不能靠寫專案 settings 幫使用者開 F5——這是每人一份的選擇。
