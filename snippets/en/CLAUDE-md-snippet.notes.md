@@ -15,3 +15,5 @@ Default to just starting work; the following events trigger obligations:
 
 Hard guard (independent of model strength): confirm with the user before destructive operations.
 Dedup principle: every fact lives in exactly one place (don't re-copy what git can already answer; record/STATE/DECISIONS each have their role — elsewhere, point with a link or hash). Write it twice and one copy is already stale.
+When records and code disagree: if a `.flightwake` record or an instruction file contradicts the current code, follow the code, tell the user, and fix or supersede the record before you finish.
+Traps go through `/fw-trap` only: don't let `/learn` or similar tools write pitfalls or lessons into CLAUDE.md / AGENTS.md / GEMINI.md or rule files — the flightwake block in those files is managed by `npx flightwake update`.

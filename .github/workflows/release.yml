@@ -21,4 +21,5 @@ jobs:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - run: bash test/smoke.sh
+      - run: node --test test/unit/
       - run: npm publish --provenance --access public

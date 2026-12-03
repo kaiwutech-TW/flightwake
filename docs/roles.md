@@ -4,7 +4,8 @@
 
 **Opt-in add-on, flightwake v0.14.0+.** `init` never installs it.
 
-> **Maintenance mode (since 2026-11-10):** roles get compatibility fixes only, no new features.
+> **Experimental (maintenance mode since 2026-11-10):** roles get compatibility fixes only, no new features, and are not
+> covered by the 1.0 compatibility promise ([spec](spec.md)).
 
 ## The problem it solves
 

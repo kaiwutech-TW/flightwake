@@ -40,8 +40,8 @@ npx flightwake update                              # 就地升級既有安裝
 只用 Claude Code 的話也可以裝成 plugin(skill 是英文):`/plugin install flightwake --marketplace kaiwutech-TW/flightwake`,每個 repo
 再跑一次 `npx flightwake init --plugin`(或讓 `/fw-coldstart` 問你)——見 [docs/install.zh-TW.md](docs/install.zh-TW.md#claude-code-plugin)。
 
-零執行期依賴(安裝器與 hook 需要 Node ≥18)。已在 Claude Code、Codex、Antigravity 真機驗證;Gemini CLI 保留給企業授權與
-API key 用戶。語言、附加元件(Claude Code mod、底部儀表、團隊角色、Orca 協作)、`--private`、`doctor`、`uninstall`、
+零執行期依賴(安裝器與 hook 需要 Node ≥22)。已在 Claude Code、Codex、Antigravity 真機驗證;Gemini CLI 保留給企業授權與
+API key 用戶(實驗性:不在 1.0 相容承諾內,見 [docs/spec.md](docs/spec.md))。語言、附加元件(Claude Code mod、底部儀表、團隊角色、Orca 協作)、`--private`、`doctor`、`uninstall`、
 從 GSD 遷移與 CI 檢查:**[docs/install.zh-TW.md](docs/install.zh-TW.md)**。
 
 ## 使用教學
@@ -147,6 +147,8 @@ skill 與 hook 是各平台的便利糖衣——同一套四個 skill、同一�
 ## 與鄰近系統的分界
 
 **Claude Code 記憶功能**:持久記憶與 flightwake 同形(frontmatter + `[[連結]]`)但不同層——記憶是單機單人的;flightwake 的檔案進 git,隨 repo 共享給團隊、CI 與任何 agent。分工規則:repo 的事實(坑、決策、狀態)進 flightwake;個人偏好與跨專案習慣進記憶。同一件事不要雙寫——唯一的刻意例外:**不是本 repo 特有的通用坑**(平台/語言層)兩邊都存,因為 repo 登記簿必須自足,而你的其他 repo 也需要這個警告(跨範疇各存是分工不是重複)。
+
+**各家內建的 agent 記憶(Codex memories、Copilot Memory、Antigravity `/learn`、Devin 等)**:2026 年這一波廠商記憶是個人或存在廠商端的,不少會在背景自行整理(「做夢」)並引導下一個 session。flightwake 刻意站在另一半:放進 repo、每個 agent 與隊友都讀得到、做事當下寫下,並以程式碼核對(紀錄與程式碼衝突時以程式碼為準、修正紀錄)。背景整理刻意不做。坑一律走 `/fw-trap` 進 TRAPS,不寫進放 flightwake 區塊的那些說明檔。
 
 **[Google OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)**:OKF 管**知識層**(系統事實:schema、指標口徑、代碼對照),flightwake 管**過程層**(發生了什麼、為什麼、現在在哪)。flightwake 的知識型產物採 OKF 慣例(YAML frontmatter + `[[連結]]`),兩邊在「純 Markdown + frontmatter」底層天然相容。
 

@@ -7,7 +7,7 @@
  * wrap-up hook in its own dialect: Claude Code → .claude/skills + .claude/settings.json (`/fw-…`);
  * Codex → .agents/skills + .codex/hooks.json (`$fw-…`); Antigravity (agy) → .agents/skills + .agents/hooks.json, reading
  * AGENTS.md; Gemini CLI (enterprise / API key) → .agents/skills + .gemini/settings.json.
- * Pure file copying, cross-platform (Node ≥18). User data (STATE/DECISIONS/TRAPS) is never overwritten;
+ * Pure file copying, cross-platform (Node ≥22). User data (STATE/DECISIONS/TRAPS) is never overwritten;
  * framework-owned files (skills/hooks/TEMPLATE/CLAUDE.md snippet) are not overwritten by default — --force updates them.
  * `update` = re-detect the existing install's options (lang/statusline/private/profile) and force-refresh framework files;
  * installed add-ons are refreshed, --statusline/--mod/--orca add one (a bare update never adds), and it ends with one
@@ -114,7 +114,7 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
   Run at the target repo root.
   setup       interactive (needs a terminal): the language question starts on your terminal locale (LC_ALL / LC_MESSAGES / LANG);
               add-ons are one list with the recommended ones marked * (Enter keeps them, numbers pick exactly those, 0 = none);
-              on an installed repo: upgrade in place, upgrade and add add-ons, or leave. Flags answer their question; --private is flag-only
+              on an installed repo: upgrade in place, upgrade and add add-ons, or leave. Flags answer their question; --private answers "put it in the repo?"
   init        flags: --force updates existing skills/hooks/snippets; --lang=en|zh-TW|zh-CN|ja picks the language of installed
               content and CLI output (default en — never guessed; init prints the switch command when your terminal locale is another language);
               --private keeps records local, out of git (.git/info/exclude + settings.local.json);
@@ -141,7 +141,7 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
   fleet       read-only list of Claude Code sessions reporting to ~/.flightwake/sessions (blocked first); --json for tools; --all; --root=<path>; --prune [--days=N] [--dry-run] deletes ended/stale session files and trip files (<base>/trips) not updated in N days (default 7)
   traps       similar scores existing .flightwake/TRAPS.md entries against one you are about to add (run by /fw-trap before writing;
               pick update in place / supersede / record new; the text comes from stdin — pass it with a quoted heredoc, never "…");
-              stats shows how many sessions tripped each active entry (Claude Code sessions with the mod only), anchored vs unanchored,
+              stats shows how many sessions tripped each active entry (Claude Code and Codex sessions), anchored vs unanchored,
               for compaction proposals; both read only. forget [--dry-run] removes this repo's entries from <base>/trips (other repos' kept);
               rules [--dry-run] writes .agents/rules/flightwake-trap-*.md (Antigravity model_decision rules) from the entries with paths`);
   process.exit([...COMMANDS, 'help'].includes(cmd) ? 0 : 1);
@@ -493,5 +493,5 @@ if (IS_UPDATE) {
   printAddonNotice({ lang: opts.lang, rows: addons, log });
 } else {
   printNext({ ...opts, langExplicit: !!langArg || !!det.lang, marker: det.marker, fresh: stateUnfilled(TARGET, FW_SRC), log,
-    locale: detectLocale(process.env), addons }, result);
+    locale: detectLocale(process.env), addons, target: TARGET }, result);
 }

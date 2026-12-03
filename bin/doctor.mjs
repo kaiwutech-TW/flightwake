@@ -50,7 +50,9 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
 
   // ── environment ──
   const nodeMajor = Number(process.versions.node.split('.')[0]);
-  if (nodeMajor >= 18) ok(`Node ${process.versions.node}`);
+  if (nodeMajor >= 22) ok(`Node ${process.versions.node}`);
+  // 18–21 still run, but Node 18 and 20 are end-of-life and outside what 1.0 supports (docs/spec.md)
+  else if (nodeMajor >= 18) warn(M({ en: `Node ${process.versions.node} — still runs, but flightwake supports Node ≥22 (18 and 20 are end-of-life)`, 'zh-TW': `Node ${process.versions.node} — 仍可執行,但 flightwake 支援的是 Node ≥22(18 與 20 已停止維護)` }));
   else fail(M({ en: `Node ${process.versions.node} — flightwake needs Node ≥18`, 'zh-TW': `Node ${process.versions.node} — flightwake 需要 Node ≥18`, 'zh-CN': `Node ${process.versions.node} — flightwake 需要 Node ≥18`, ja: `Node ${process.versions.node} — flightwake には Node ≥18 が必要` }));
   const hasGit = gitAvailable();
   if (hasGit) ok(M({ en: 'git is installed', 'zh-TW': 'git 已安裝', 'zh-CN': 'git 已安装', ja: 'git はインストール済' }));
@@ -139,6 +141,18 @@ export function runDoctor({ target, fwSrc, version, lang, log, claudeVersion: re
     else fail(M({ en: 'no flightwake marker block in CLAUDE.md / AGENTS.md / GEMINI.md — rerun npx flightwake init', 'zh-TW': 'CLAUDE.md / AGENTS.md / GEMINI.md 都沒有 flightwake 標記區塊 — 請重跑 npx flightwake init', 'zh-CN': 'CLAUDE.md / AGENTS.md / GEMINI.md 都没有 flightwake 标记区块 — 请重跑 npx flightwake init', ja: 'CLAUDE.md / AGENTS.md / GEMINI.md に flightwake のマーカーブロックがない — npx flightwake init を再実行' }));
   } else {
     for (const m of markers) ok(`${m.rel}: v${m.version} lang=${m.lang} profile=${m.profile}`);
+    // The block must still be one begin … end pair: another tool editing the instruction file (Antigravity /learn,
+    // Copilot proposals, a hand merge) can drop the end line or duplicate the block, and update then can't refresh it
+    for (const rel of new Set(markers.map((m) => m.rel))) {
+      let text = '';
+      try { text = readFileSync(at(rel), 'utf8'); } catch { continue; }
+      const begins = (text.match(/<!-- flightwake:begin\b/g) ?? []).length, ends = (text.match(/<!-- flightwake:end -->/g) ?? []).length;
+      const order = text.indexOf('<!-- flightwake:begin') < text.indexOf('<!-- flightwake:end -->');
+      if (begins !== 1 || ends !== 1 || !order) fail(M({
+        en: `${rel}: the flightwake block is broken (${begins} begin / ${ends} end line(s)) — keep one <!-- flightwake:begin … --> … <!-- flightwake:end --> pair, then npx flightwake update`,
+        'zh-TW': `${rel}:flightwake 區塊壞了(開頭 ${begins} 行/結尾 ${ends} 行)— 留下一組 <!-- flightwake:begin … --> … <!-- flightwake:end -->,再跑 npx flightwake update`,
+      }));
+    }
     const differ = (k) => new Set(markers.map((m) => m[k])).size > 1;
     const diffs = ['version', 'lang', 'profile'].filter(differ);
     if (diffs.length) warn(M({ en: `markers disagree on ${diffs.join('/')} (the first one wins: ${markers[0].rel}) — npx flightwake update`, 'zh-TW': `各標記的 ${diffs.join('/')} 不一致(以第一個為準:${markers[0].rel})— npx flightwake update`, 'zh-CN': `各标记的 ${diffs.join('/')} 不一致(以第一个为准:${markers[0].rel})— npx flightwake update`, ja: `マーカー間で ${diffs.join('/')} が不一致(先頭を採用:${markers[0].rel})— npx flightwake update` }));

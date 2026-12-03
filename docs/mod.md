@@ -4,8 +4,9 @@
 
 **Opt-in add-on, Claude Code only.** `init` never installs it unless you pass `--mod` (or answer yes in `setup`).
 
-> **Maintenance mode (since 2026-11-10):** `fleet`, the side panel (`/fw-panel` and the fleet console), `spend` and
-> the role guard get compatibility fixes only, no new features. The memory features — STATE injection, the band, the
+> **Experimental (maintenance mode since 2026-11-10):** `fleet`, the side panel (`/fw-panel` and the fleet console), `spend`
+> and the role guard get compatibility fixes only, no new features, and are not covered by the 1.0 compatibility promise
+> ([spec](spec.md)). The memory features — STATE injection, the band, the
 > flight log and the tripwire — are still developed. Claude Code now ships its own multi-session views, and this
 > project's focus is the Markdown record that every agent can read.
 

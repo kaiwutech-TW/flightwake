@@ -2470,7 +2470,7 @@ rc=0; out=$(FLIGHTWAKE_HOME="$TH" node "$CLI" traps stats 2>&1) || rc=$?
 echo "$out" | grep -q 'Summary: 5 active · 3 anchored · 2 unanchored$' || fail "47 沒資料時摘要只有有無錨點(got: $out)"
 echo "$out" | grep -q 'No trip data for this repo' || fail "47 沒資料時應說明沒有觸發資料(got: $out)"
 echo "$out" | grep -qi 'never tripped' && fail "47 沒資料時不得宣稱 never tripped(got: $out)"
-echo "$out" | grep -q 'Codex / Gemini sessions never record trips' && echo "$out" | grep -q 'can never trip by design' || fail "47 stats 應印資料來源與無錨點的說明(got: $out)"
+echo "$out" | grep -q 'Antigravity and Gemini CLI sessions never record trips' && echo "$out" | grep -q 'can never trip by design' || fail "47 stats 應印資料來源與無錨點的說明(got: $out)"
 FLIGHTWAKE_HOME="$TH" node "$CLI" traps stats --json | node -e '
   const j=JSON.parse(require("fs").readFileSync(0,"utf8"));
   if (j.version!==1 || j.tripData!==false || j.counts.anchoredNeverTripped!==null || j.counts.active!==5 || j.entries.some((e)=>e.sessions!==null || "trips" in e)) process.exit(1)' || fail "47 沒資料時 --json 不得給 sessions / never-tripped 數字"
@@ -3087,6 +3087,11 @@ node -e "const g=require('$GH/global/global.json'); if(g.lang!=='zh-TW'||g.agent
 mkdir -p "$TMP/g-claude2/skills/flightwake" && echo mine > "$TMP/g-claude2/skills/flightwake/README"
 rc=0; out=$(FLIGHTWAKE_HOME="$TMP/g-home2" CLAUDE_CONFIG_DIR="$TMP/g-claude2" node "$CLI" global install --agents=claude 2>&1) || rc=$?
 [ "$rc" -ne 0 ] && [ "$(cat "$TMP/g-claude2/skills/flightwake/README")" = mine ] || fail "55 沒有 FLIGHTWAKE-GLOBAL 的資料夾不得覆蓋(out: $out)"
+# 新 repo init --global:下一步的 git add 只列存在的路徑(少一個路徑整串 git add 就失敗)
+newrepo "$TMP/g-fresh" >/dev/null
+out=$(gx init --global --agents=claude,codex,agy) || fail "55 init --global 應退出 0(out: $out)"
+cmd=$(echo "$out" | grep -o 'git add [^&]*' | head -1)
+[ -n "$cmd" ] && ! echo "$cmd" | grep -q '\.claude' && $cmd || fail "55 init --global 的 git add 提示要能直接執行(got: $cmd)"
 # repo:先 repo 安裝,再 update --global
 newrepo "$TMP/g-repo" >/dev/null
 gx init --lang=zh-TW --agents=claude,codex,agy >/dev/null && git add -A && git commit -qm base
@@ -3130,6 +3135,24 @@ echo "$out" | grep -q "$TMP/g-repo" && echo "$out" | grep -q 'update --no-global
 rc=0; gx global install --agents=gemini >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 0 ] || fail "55 全域模式不收 gemini"
 rc=0; gx global install --bogus >/dev/null 2>&1 || rc=$?; [ "$rc" -ne 0 ] || fail "55 不認得的旗標要擋"
 pass "55 全域模式:三家 plugin 產生與安裝、Codex 只放 skill、update --global 拿掉 repo 那份且不動 .codex/hooks.json、沒全域的機器補回、--no-global、agy hook 去重、update --all 刷新全域、uninstall 點名 repo"
+
+# 56. 1.0 前的三個小改動(外部研究 2026-12-03):義務區塊的兩句、traps stats 標出對不到檔案的錨點、doctor 檢查標記區塊頭尾
+newrepo "$TMP/r56" >/dev/null
+node "$CLI" init --agents=claude,codex >/dev/null || fail "56 init 應成功"
+grep -q 'follow the code' CLAUDE.md && grep -q 'go through `\$fw-trap` only' AGENTS.md || fail "56 義務區塊要有「以程式碼為準」與「坑只走 fw-trap」($(tail -3 AGENTS.md))"
+mkdir -p src && echo x > src/a.js && git add -A && git commit -qm base
+printf '%s\n' '' '---' 'name: live-anchor' 'type: gotcha' 'status: active' 'confidence: confirmed' 'paths: ["src/*.js"]' '---' '' '**症狀**:x' \
+  '' '---' 'name: dead-anchor' 'type: gotcha' 'status: active' 'confidence: confirmed' 'paths: ["src/gone.js", "src/*.js", "~/.codex/config.toml"]' '---' '' '**症狀**:y' >> .flightwake/TRAPS.md
+out=$(node "$CLI" traps stats 2>&1) || fail "56 traps stats 應成功(out: $out)"
+echo "$out" | grep -q 'dead-anchor: src/gone.js —' && ! echo "$out" | grep -q 'live-anchor: ' && ! echo "$out" | grep -q 'config.toml —' || fail "56 只標出對不到檔案的 repo 內錨點(out: $out)"
+node "$CLI" traps stats --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const j=JSON.parse(s);const d=j.entries.find(e=>e.name==="dead-anchor");if(j.counts.deadAnchors!==1||d.deadPaths.join()!=="src/gone.js")process.exit(1)})' || fail "56 --json 的 deadAnchors / deadPaths"
+node "$CLI" doctor >/dev/null || fail "56 doctor 在完整安裝應通過($(node "$CLI" doctor 2>&1 | grep -E '✗|!' ))"
+sed -i.bak '/flightwake:end/d' CLAUDE.md && rm -f CLAUDE.md.bak
+rc=0; out=$(node "$CLI" doctor 2>&1) || rc=$?
+[ "$rc" -ne 0 ] && echo "$out" | grep -q 'CLAUDE.md: the flightwake block is broken' || fail "56 標記區塊少了結尾 doctor 應失敗(rc=$rc: $out)"
+newrepo "$TMP/r56zh" >/dev/null
+node "$CLI" init --lang=zh-TW --agents=claude >/dev/null && grep -q '以程式碼為準' CLAUDE.md && grep -q '坑只走 `/fw-trap`' CLAUDE.md || fail "56 中文義務區塊也要有兩句"
+pass "56 義務區塊兩句(en/zh-TW)、traps stats 標出對不到檔案的錨點(repo 外的不判)、doctor 抓到壞掉的標記區塊"
 
 echo ""
 echo "✅ smoke 全過"

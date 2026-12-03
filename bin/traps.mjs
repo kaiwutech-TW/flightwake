@@ -12,6 +12,7 @@
  */
 import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync, chmodSync, renameSync, rmSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { fleetBase, fleetDirInRepo, realish, isAbs, FILE_RE } from './fleet.mjs';
 import { parseFlatYaml, parseInlineList, parseTraps, isActive, hasMatchers, normGlob, globRegExp } from '../mods/flightwake/hooks/lib/traps-core.mjs';
 
@@ -234,6 +235,34 @@ export function tripFilesFor(dir, repoRoot) {
     const trips = new Map();
     for (const k of keys) for (const [name, at] of t.repos.get(k)) if (!trips.has(name) || Date.parse(at) < Date.parse(trips.get(name))) trips.set(name, at);
     out.push({ name: f.name, path: f.path, sessionId: t.sessionId, trips });
+  }
+  return out;
+}
+/**
+ * This repo's sessions from the trap check's hint records (`<base>/hints/<host>-<session>.json`, written by
+ * .flightwake/hooks/trap-check.mjs for Claude Code and Codex, with or without the mod): { v: 1, host, sessionId, updated,
+ * repos: { <repo root>: { "<name>@<version>": { at, toolUseId } } } }. A hint is shown at most once per session, by the
+ * same matching as the mod's tripwire, so each record reads as one session's trips. Same shape as tripFilesFor, with
+ * `key` = "<host>:<sessionId>" so a Claude Code session the mod also recorded is counted once.
+ */
+export function hintFilesFor(dir, repoRoot) {
+  const want = realish(repoRoot);
+  const out = [];
+  for (const f of tripListing(dir)) {
+    let d;
+    try { d = JSON.parse(readFileSync(f.path, 'utf8')); } catch { continue; }
+    if (!isObj(d) || d.v !== 1 || (d.host !== 'claude' && d.host !== 'codex') || typeof d.sessionId !== 'string'
+      || `${d.host}-${d.sessionId}` !== f.id || !isObj(d.repos)) continue;
+    const trips = new Map();
+    for (const [repo, shown] of Object.entries(d.repos)) {
+      if (!isAbs(repo) || realish(repo) !== want || !isObj(shown)) continue;
+      for (const [k, v] of Object.entries(shown)) {
+        const name = k.includes('@') ? k.slice(0, k.lastIndexOf('@')) : k;
+        const at = isObj(v) && isIso(v.at) ? v.at : null;
+        if (name && at !== null && (!trips.has(name) || Date.parse(at) < Date.parse(trips.get(name)))) trips.set(name, at);
+      }
+    }
+    if (trips.size) out.push({ name: f.name, path: f.path, sessionId: d.sessionId, key: `${d.host}:${d.sessionId}`, trips });
   }
   return out;
 }
@@ -599,17 +628,17 @@ const T = {
     ja: `発火データ:この repo のセッションファイルは ${s} 件あるが、${days ? `直近 ${days} 日の` : 'その中に'}発火はなし`,
   }),
   noData: (dir) => ({
-    en: `No trip data for this repo${dir ? ` (${dir})` : ''} — the mod is not installed here, or nothing has been recorded yet. Showing only the anchored / unanchored split; nothing is claimed about which entries are used.`,
-    'zh-TW': `本 repo 沒有觸發資料${dir ? `(${dir})` : ''}——這裡沒裝 mod,或還沒記到任何東西。只列有無錨點;不對哪條有沒有用下任何結論。`,
-    'zh-CN': `本 repo 没有触发数据${dir ? `(${dir})` : ''}——这里没装 mod,或还没记到任何东西。只列有无锚点;不对哪条有没有用下任何结论。`,
-    ja: `この repo の発火データはありません${dir ? `(${dir})` : ''}——ここに mod が入っていないか、まだ何も記録されていない。アンカーの有無だけを示し、どの項目が使われているかについては何も主張しない。`,
+    en: `No trip data for this repo${dir ? ` (${dir})` : ''} — no Claude Code or Codex session has been shown a trap here yet. Showing only the anchored / unanchored split; nothing is claimed about which entries are used.`,
+    'zh-TW': `本 repo 沒有觸發資料${dir ? `(${dir})` : ''}——還沒有 Claude Code 或 Codex 的 session 在這裡被提示過任何坑。只列有無錨點;不對哪條有沒有用下任何結論。`,
   }),
   noteSource: {
-    en: '  · sessions = how many sessions tripped the entry (once per session, whatever the repeats); only Edit/Write paths, Bash command prefixes and paths a Bash command writes count — a path a command only reads or mentions does not. Trip data comes only from Claude Code sessions with the flightwake mod installed and its tripwire on; Codex / Gemini sessions never record trips.',
-    'zh-TW': '  · session 數 = 有幾個 session 觸發過這條(同一個 session 重複觸發只算一次);只有 Edit/Write 的路徑、Bash 指令前綴與 Bash 指令寫入的路徑算數——指令只讀或提到的路徑不算。觸發資料只來自裝了 flightwake mod 且絆線開著的 Claude Code session;Codex / Gemini 的 session 永遠不會記錄觸發。',
-    'zh-CN': '  · session 数 = 有几个 session 触发过这条(同一个 session 重复触发只算一次);只有 Edit/Write 的路径与 Bash 命令前缀算数——只读的 shell 提及不算。触发数据只来自装了 flightwake mod 且绊线开着的 Claude Code session;Codex / Gemini 的 session 永远不会记录触发。',
-    ja: '  · セッション = その項目を発火させたセッションの数(同じセッション内の繰り返しは 1 回)。数えるのは Edit/Write のパスと Bash コマンドの前方一致だけ——読み取りだけのシェルでの言及は数えない。発火データは flightwake mod を入れて検知線をオンにした Claude Code セッションからだけ来る。Codex / Gemini のセッションは発火を記録しない。',
+    en: '  · sessions = how many sessions tripped the entry (once per session, whatever the repeats); only Edit/Write paths, Bash command prefixes and paths a Bash command writes count — a path a command only reads or mentions does not. Trip data comes from Claude Code and Codex sessions: the trap check hook records the entries it showed (with or without the mod), and the mod\'s tripwire adds its own; Antigravity and Gemini CLI sessions never record trips.',
+    'zh-TW': '  · session 數 = 有幾個 session 觸發過這條(同一個 session 重複觸發只算一次);只有 Edit/Write 的路徑、Bash 指令前綴與 Bash 指令寫入的路徑算數——指令只讀或提到的路徑不算。觸發資料來自 Claude Code 與 Codex 的 session:坑提示 hook 會記下它提示過的條目(裝不裝 mod 都一樣),mod 的絆線另外也記;Antigravity 與 Gemini CLI 的 session 不記觸發。',
   },
+  deadAnchor: (name, paths) => ({
+    en: `  ⚠️  ${name}: ${paths} — matches no file git tracks here (moved, renamed or deleted?). Re-check the entry: fix the anchor, or supersede it.`,
+    'zh-TW': `  ⚠️  ${name}:${paths} — 對不到這裡任何受 git 追蹤的檔案(搬走、改名或刪了?)。重新檢查這條:修正錨點,或標 superseded。`,
+  }),
   noteUnanchored: {
     en: '  · An unanchored entry (no paths / commands) can never trip by design — it is not counted as unused; add an anchor if it belongs to a place.',
     'zh-TW': '  · 無錨點的條目(沒有 paths / commands)設計上永遠不會觸發——不算「沒用」;若它其實綁在某個位置,補上錨點。',
@@ -844,10 +873,36 @@ function similar({ o, entries, M, log }) {
  * trip = the latest of those sessions' first-match times. --days=N admits a (session, entry) pair only when its time
  * lies in the last N days; the printed range spans the admitted times only.
  */
+/** Active entries' `paths` globs that match no file git tracks in `cwd` — the anchor went stale (moved, renamed or
+ *  deleted), so the entry can no longer trip and may no longer apply. A path outside the repo (absolute or `~`) is never
+ *  judged. null when `cwd` is not a git work tree (nothing to compare with). */
+export function deadAnchors(entries, cwd) {
+  let tracked;
+  try {
+    tracked = execFileSync('git', ['-C', cwd, 'ls-files', '-z'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 })
+      .split('\0').filter(Boolean);
+  } catch { return null; }
+  const out = new Map();
+  for (const e of entries) {
+    const dead = e.paths.filter((g) => !/^(\/|~)/.test(g) && !tracked.some((f) => globRegExp(g).test(f)));
+    if (dead.length) out.set(e.name, dead);
+  }
+  return out;
+}
+
 function stats({ o, entries, M, log, cwd, env, now }) {
   const active = entries.filter(isActive);
   const dir = tripsDir(env);
-  const files = tripFilesFor(dir, cwd);
+  // Trips from the mod (Claude Code) and hint records from the trap check hook (Claude Code and Codex), merged per
+  // session: the mod's trip file and the hook's record of the same Claude Code session count as one session
+  const sessions = new Map();
+  const hintDir = dir === null ? null : `${dirname(dir)}/hints`;
+  for (const f of [...tripFilesFor(dir, cwd).map((f) => ({ ...f, key: `claude:${f.sessionId}` })), ...hintFilesFor(hintDir, cwd)]) {
+    const cur = sessions.get(f.key);
+    if (!cur) { sessions.set(f.key, { name: f.key, trips: new Map(f.trips) }); continue; }
+    for (const [n, at] of f.trips) if (!cur.trips.has(n) || Date.parse(at) < Date.parse(cur.trips.get(n))) cur.trips.set(n, at);
+  }
+  const files = [...sessions.values()];
   const tripData = files.length > 0;
   const cutoff = o.days === null ? null : now - o.days * DAY_MS;
   const per = new Map(); // name → { sessions, last }
@@ -866,25 +921,28 @@ function stats({ o, entries, M, log, cwd, env, now }) {
       if (to === null || t > Date.parse(to)) to = at;
     }
   }
+  const dead = deadAnchors(active, cwd);
   const rows = active.map((e) => {
     const p = per.get(e.name);
     return {
       name: e.name, confidence: e.confidence, discovered: e.discovered || null, anchored: hasMatchers(e),
       paths: e.paths.length, commands: e.commands.length,
       sessions: tripData ? (p?.sessions ?? 0) : null, lastTrip: p?.last ?? null,
+      deadPaths: dead ? (dead.get(e.name) ?? []) : null,
     };
   });
   const anchored = rows.filter((r) => r.anchored).length;
   const counts = {
     active: rows.length, anchored, unanchored: rows.length - anchored,
     anchoredNeverTripped: tripData ? rows.filter((r) => r.anchored && !r.sessions).length : null,
+    deadAnchors: dead ? rows.filter((r) => r.deadPaths.length).length : null,
   };
   if (o.json) {
     log(JSON.stringify({
       version: 1, file: TRAPS_REL, repo: cwd, dir, tripData, days: o.days, sessions: contributing.size, sessionFiles: files.length,
       range: from && to ? { from, to } : null, counts, entries: rows,
       notes: ['sessions = sessions that tripped the entry (once per session); only Edit/Write paths and Bash command prefixes count',
-        'trip data only from Claude Code sessions with the flightwake mod tripwire on; Codex/Gemini never record trips',
+        'trip data from Claude Code and Codex sessions (the trap check hook, and the mod\'s tripwire when installed); Antigravity/Gemini never record trips',
         'unanchored entries can never trip by design'],
     }));
     return 0;
@@ -902,6 +960,7 @@ function stats({ o, entries, M, log, cwd, env, now }) {
   }
   log('');
   log(M(T.summary(counts, o.days)));
+  for (const r of rows) if (r.deadPaths?.length) log(M(T.deadAnchor(r.name, r.deadPaths.join(', '))));
   if (!tripData) log(M(T.noData(dir)));
   else if (from && to) log(M(T.range(contributing.size, localDay(from), localDay(to), o.days)));
   else log(M(T.rangeEmpty(files.length, o.days)));

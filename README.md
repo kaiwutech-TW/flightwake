@@ -42,8 +42,9 @@ npx flightwake update                              # upgrade an existing install
 Claude Code only, as a plugin (English skills): `/plugin install flightwake --marketplace kaiwutech-TW/flightwake`, then
 `npx flightwake init --plugin` once per repo (or let `/fw-coldstart` offer it) — see [docs/install.md](docs/install.md#claude-code-plugin).
 
-Zero runtime dependencies (Node ≥18 for the installer and the hooks). Verified on Claude Code, Codex and Antigravity;
-Gemini CLI is kept for enterprise and API-key users. Languages, add-ons (the Claude Code mod, the status line, team
+Zero runtime dependencies (Node ≥22 for the installer and the hooks). Verified on Claude Code, Codex and Antigravity;
+Gemini CLI is kept for enterprise and API-key users (experimental: not covered by the 1.0 compatibility promise, see
+[docs/spec.md](docs/spec.md)). Languages, add-ons (the Claude Code mod, the status line, team
 roles, Orca collaboration), `--private`, `doctor`, `uninstall`, migrating from GSD and a CI check:
 **[docs/install.md](docs/install.md)**.
 
@@ -152,6 +153,8 @@ The skills and hooks are convenience sugar per platform — the same four skills
 ## Boundaries with neighboring systems
 
 **Claude Code memory**: persistent memory has the same shape as flightwake (frontmatter + `[[links]]`) but lives on a different layer — memory is single-machine, single-person; flightwake's files go into git and travel with the repo to teammates, CI, and any agent. Repo facts (traps, decisions, state) go to flightwake; personal preferences and cross-project habits go to memory. Never write the same fact in both places — with one deliberate exception: a trap that isn't repo-specific (platform/language layer) lives in both, because the repo's registry must stay self-contained while your other repos need the warning too (one copy per scope is division of labor, not duplication).
+
+**Built-in agent memory (Codex memories, Copilot Memory, Antigravity `/learn`, Devin and others)**: the 2026 wave of vendor memory is personal or vendor-hosted, and much of it consolidates in the background ("dreaming") and steers the next session. flightwake stays the other half on purpose: committed to the repo, readable by every agent and teammate, written when the work happens, and checked against the code (when a record and the code disagree, the code wins and the record gets fixed). Background consolidation is out of scope by design. Pitfalls go through `/fw-trap` into TRAPS — not into the instruction files that hold the flightwake block.
 
 **[Google OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog/tree/main/okf)**: OKF manages the **knowledge layer** (system facts: schemas, metric definitions, code mappings); flightwake manages the **process layer** (what happened, why, where we are now). flightwake's knowledge-shaped artifacts adopt OKF conventions (YAML frontmatter + `[[links]]`) — naturally compatible on the shared "plain Markdown + frontmatter" substrate.
 

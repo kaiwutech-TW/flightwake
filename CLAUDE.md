@@ -16,6 +16,8 @@
 硬防護(與模型強弱無關):測試綠 + typecheck 乾淨才算完成;prod 變更必留驗證證據於 record;
 破壞性操作先向使用者確認。
 去重原則:同一事實只寫一處(git 能查的不重抄;record/STATE/DECISIONS 各司其職,其他處用連結或 hash 指過去)——寫兩處必有一處過時。
+紀錄與程式碼衝突時:`.flightwake` 的紀錄或說明檔與目前的程式碼不一致,以程式碼為準、告訴使用者,收尾前修正或取代那筆紀錄。
+坑只走 `/fw-trap`:不要讓 `/learn` 之類的工具把坑或教訓寫進 CLAUDE.md / AGENTS.md / GEMINI.md 或規則檔——這些檔裡的 flightwake 區塊由 `npx flightwake update` 管理。
 <!-- flightwake:end -->
 
 <!-- flightwake-orca:begin v0.19.0 lang=zh-TW -->

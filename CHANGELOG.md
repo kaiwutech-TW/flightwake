@@ -8,7 +8,26 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
 
 ## [Unreleased]
 
+### Changed
+- **Node ≥ 22** (`engines`): Node 18 and 20 are end-of-life. `doctor` warns on 18–21 instead of passing.
+- Gemini CLI, `fleet`, the side panel, `spend`, the role guard, `roles` and the Orca block are labeled **experimental**:
+  they keep working and get fixes, but are outside the 1.0 compatibility promise.
+
 ### Added
+- **The obligation block gets two lines** (en, zh-TW): when a `.flightwake` record or an instruction file contradicts the
+  current code, follow the code, tell the user, and fix or supersede the record; and pitfalls go through `/fw-trap`, not
+  into instruction files through `/learn` or similar tools. `/fw-coldstart` has the same rule as a red line.
+- **`traps stats` names stale anchors**: an active entry whose `paths` match no file git tracks is listed for re-checking
+  (`--json`: `deadAnchors`, `deadPaths`). Paths outside the repo (absolute or `~`) are not judged.
+- **`traps stats` counts Claude Code and Codex sessions without the mod**: the trap check hook's hint records (which
+  entries a session was shown) are read as trips, merged with the mod's trip files per session. Antigravity and Gemini CLI
+  sessions still record nothing.
+- **`docs/spec.md`: what 1.0 promises to keep compatible** — the `.flightwake/` file formats, the marker block, the
+  commands, flags and exit codes, the two hooks' behavior and the install scope — and what is experimental.
+- Unit tests for those formats (`node --test test/unit/`, no dependencies); CI runs them on Linux, macOS and Windows with
+  Node 22 and 24.
+- **`doctor` fails on a broken marker block** (a missing end line or a duplicated block), which another tool editing the
+  instruction file can cause and `update` can't repair.
 - **`setup` asks whether to put flightwake in the repo** (default yes). The question says that in a public repo the
   records, decisions and traps under `.flightwake/` are public too; answering 2 keeps them on this machine (same as
   `--private`, which now answers this question instead of being flag-only).
@@ -23,6 +42,8 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
   machine; Codex's hooks stay in `.codex/hooks.json`, whose trust survives updates. A machine without the global install
   gets the repo copies back on `update`; `--no-global` returns to a repo install. `update --all` refreshes an older global
   install first. See `docs/install.md`.
+- The next-step hint after `init --global` no longer names `.claude` (which a global install doesn't create); one missing
+  path made the whole `git add` fail.
 - The wrap-up reminder run from the Antigravity plugin stays quiet in a repo that registers its own copy in
   `.agents/hooks.json`, so a repo with both is reminded once.
 

@@ -1390,14 +1390,15 @@ export function install(o) {
  *  "run fw-coldstart, it writes the first STATE" the next step; on an initialized STATE the next step is the commit.
  *  locale: detectLocale() — only names the detected language in the hint, never picks it (null → the generic hint).
  *  addons: addonStatus() rows → the not-installed notice (null → none; setup passes null, it already asked). */
-export function printNext({ lang, private: PRIVATE, statusline: STATUSLINE, langExplicit, marker, fresh = true, log, locale = null, addons = null }, { active, agentsSkills, mod, gauge }) {
+export function printNext({ lang, private: PRIVATE, statusline: STATUSLINE, langExplicit, marker, fresh = true, log, locale = null, addons = null, target = null }, { active, agentsSkills, mod, gauge }) {
   const M = makeM(lang);
+  // Only paths that exist: one missing pathspec makes the whole `git add` fail (a --global install has no .claude)
   const addPaths = ['.flightwake', '.claude',
     ...(agentsSkills ? ['.agents'] : []),
     ...(active.has('codex') ? ['.codex', 'AGENTS.md'] : active.has('agy') ? ['AGENTS.md'] : []),
     ...(active.has('gemini') ? ['.gemini', 'GEMINI.md'] : []),
     ...(active.has('claude') ? ['CLAUDE.md'] : []),
-  ].join(' ');
+  ].filter((p) => !target || existsSync(join(target, p))).join(' ');
   log(PRIVATE ? M({
     en: `
 ✅ done (--private). Records stay local; git does not track them. Costs and caveats:

@@ -58,7 +58,7 @@ init 會:建 `.flightwake/`(模板 + Stop hook)、複製 4 個 skill 到 `.claud
 
 **`--private`** 讓紀錄**只留本機、不進 git**:所有寫入登進 `.git/info/exclude`(純本地,不在 repo 留痕跡),hook 改進 `.claude/settings.local.json`,義務表改寫 `CLAUDE.local.md`(受 git 追蹤的既有指令檔一律不碰)。代價:紀錄不隨 repo 共享、重新 clone 後要重跑 `init --private`——「進 git 隨 repo 共享」才是 flightwake 的預設與存在理由,`--private` 是給「在別人的 repo 裡私用」的逃生口。
 
-**`doctor`**(`npx flightwake doctor`)是唯讀、不連網的安裝結構檢查:git 與 git root、Node ≥18、`.flightwake/`、STATE(未填的範本欄位算警告)、`latest_record`、標記區塊及其 version/lang/profile 是否一致、skill、hook 註冊(JSON 合法、指令完全一致、事件正確——Claude Code、Codex 與 Antigravity 為 Stop,Gemini CLI 為 AfterAgent——無重複、腳本存在)、`--private` 的 exclude 是否真的生效,以及選配附加項狀態。每行輸出 ok / warning / fail;有任何 fail 即 exit 1。它只驗證安裝結構,不保證 hook 在執行期真的會觸發(Codex 是否信任 hook 路徑無法檢查,只會印出提示)。不寫入任何東西。
+**`doctor`**(`npx flightwake doctor`)是唯讀、不連網的安裝結構檢查:git 與 git root、Node ≥22(18–21 只提醒)、`.flightwake/`、STATE(未填的範本欄位算警告)、`latest_record`、標記區塊及其 version/lang/profile 是否一致、skill、hook 註冊(JSON 合法、指令完全一致、事件正確——Claude Code、Codex 與 Antigravity 為 Stop,Gemini CLI 為 AfterAgent——無重複、腳本存在)、`--private` 的 exclude 是否真的生效,以及選配附加項狀態。每行輸出 ok / warning / fail;有任何 fail 即 exit 1。它只驗證安裝結構,不保證 hook 在執行期真的會觸發(Codex 是否信任 hook 路徑無法檢查,只會印出提示)。不寫入任何東西。
 
 **`--profile=code|notes`**(預設 `code`)選擇義務表。`notes` 給非程式碼的 repo(寫作、研究、筆記):拿掉「測試綠 + typecheck 乾淨」、「prod 驗證證據」與 schema/prod 收尾觸發,保留冷啟動、決策、坑、交接、≥3 commit 收尾、破壞性操作先確認、session 結束時 STATE 誠實。安裝的檔案相同。profile 記在標記裡(`profile=notes`);`update` 會沿用,`update --profile=code` 可切回。
 
