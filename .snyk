@@ -1,0 +1,14 @@
+# Snyk policy: scan only what `npm install flightwake` ships (package.json "files").
+# Everything below stays in the repo but never reaches users.
+version: v1.25.0
+exclude:
+  global:
+    - website/**
+    - test/**
+    - tools/**
+    - docs/**
+    - .agents/**
+    - .claude/**
+    - .codex/**
+    - .flightwake/**
+    - .github/**

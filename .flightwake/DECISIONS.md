@@ -6,6 +6,7 @@
 
 | 日期 | 決策 | 為什麼 | 重評條件 |
 |---|---|---|---|
+| 2026-12-03 | **Snyk 只看 npm 套件會裝到的東西**:Snyk 上停用 `website/package.json` 專案;repo 根目錄 `.snyk` 排除 website、test、tools、docs 與各家 agent 設定資料夾(Code analysis 只掃 package.json `files` 那些)。網站依賴仍照常升級,不靠停用掩蓋 | 使用者 `npm install` 拿不到網站與測試,混在一起的紅字會誤導;Kai 要求 | `files` 白名單改了要同步 `.snyk`;網站改成伺服器端執行時重新納入 |
 | 2026-11-17 | **全域模式的 repo 端依「這台機器」的全域安裝決定略過哪些平台**(`~/.flightwake/global/global.json`):涵蓋的平台不放、已有的拿掉;沒涵蓋或沒有全域安裝就照常給 repo 一份並說明,標記的 `global=1` 不變;`--no-global` 才回到 repo 安裝。不採「標記 global 就一律不放」 | 一律不放會讓剛 clone 的隊友或沒裝全域的機器整個平台沒有 skill 與 hook,而且沒人提醒;多一份最多是 skill 清單重複(hook 已有去重)。代價是有全域與沒全域的兩台機器輪流 `update` 時 repo 那份會被加回再拿掉(`docs/plans/global-mode.md`「實作時的調整」) | 有人回報兩台機器輪流 update 造成的 git 雜訊 |
 | 2026-11-17 | **全域模式的 Claude Code 不走 marketplace,改把 plugin 資料夾寫進 `~/.claude/skills/flightwake/`(`flightwake@skills-dir`)**(取代 2026-11-15「三家各自的 plugin 系統」那條裡 Claude Code 的 `marketplace add` + `install` 做法;Codex、agy 不變) | 隔離 `CLAUDE_CONFIG_DIR` 實測(2.1.325)skills-dir plugin 以 user scope 啟用、4 個 skill 與兩個 hook 都在;不用 marketplace、不必呼叫 `claude` 指令,更新只是重寫資料夾且已載入的會就地重載;這也是 `claude plugin init` 官方建 plugin 的位置 | Claude Code 不再從 `~/.claude/skills/` 載入 plugin,或要求這類 plugin 也要信任 |
 | 2026-11-15 | **全域模式裡 Codex 只把 skill 放進 plugin,hook 留在各 repo 的 `.codex/hooks.json`**(收窄同日「三家各自的 plugin 系統」那條的 Codex 部分;Claude Code 與 agy 的 skills 與 hooks 照舊都走 plugin) | 探針:Codex plugin hook 的信任含整個 plugin 的內容雜湊,任何更新都讓它悄悄變 `modified`(TRAPS `codex-plugin-hook-trust-covers-whole-plugin`);專案層條目固定、只換腳本時信任不掉,`update --all` 已能一次刷新所有 repo 的腳本 | Codex 的 plugin hook 信任改成只看條目,或更新後會主動要求重新信任 |
