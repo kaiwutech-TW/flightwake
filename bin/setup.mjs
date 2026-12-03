@@ -5,12 +5,14 @@
  * from a dry run of the real install, not from a hand-written copy).
  *
  * Flow on a fresh repo: git → language (preselected from the terminal locale, LC_ALL → LC_MESSAGES → LANG, Intl only
- * when all three are empty; the note under the question says where the guess came from) → agents → add-ons as ONE
+ * when all three are empty; the note under the question says where the guess came from) → agents → commit with the
+ * repo or keep on this machine (default: the repo; the note says a public repo makes the records public) → add-ons as ONE
  * list with fixed numbers (1 gauge, 2 mod, 3 roles, 4 Orca; rows that don't apply are not listed) answered as an
  * exact set (Enter = the * ones, numbers/names = exactly those, 0 = none) → repo type → a plan line
  * (lang · agents · add-ons · profile) and every path → Proceed. On an installed repo: when some add-on that applies
  * here is missing, upgrade in place / upgrade and add add-ons (the update path with that add-on's flag; only adds) /
- * leave (exit 0); when nothing is missing, today's upgrade-only flow. Flags answer their question; --private is flag-only.
+ * leave (exit 0); when nothing is missing, today's upgrade-only flow. Flags answer their question (--private answers
+ * the commit question).
  *
  * Testability: runSetup({ io, flags, ctx }) takes injected I/O (io.ask(prompt) → line | null on EOF, rejecting
  * with INTERRUPT on Ctrl-C; io.out(text)) and an injected context (detection, preview, execute). The CLI wires a
@@ -214,7 +216,9 @@ export async function runSetup({ io, flags = {}, ctx }) {
   };
   // A flag on the command line answers its add-on question, also where the row is not listed: install then adds it
   // or prints its own reason (Claude Code only, another status line) instead of the flag vanishing
-  const withFlags = (sel) => ({ statusline: !!flags.statusline || sel.has('gauge'), mod: !!flags.mod || sel.has('mod'), orca: !!flags.orca || sel.has('orca') });
+  // Fresh install: the answer to "put it in the repo?" (true = keep on this machine, same as --private)
+  let privPick = false;
+  const withFlags = (sel) =>({ statusline: !!flags.statusline || sel.has('gauge'), mod: !!flags.mod || sel.has('mod'), orca: !!flags.orca || sel.has('orca') });
 
   try {
     say(M({
@@ -391,11 +395,27 @@ export async function runSetup({ io, flags = {}, ctx }) {
       }
     }
 
-    // 6. add-ons: the core always installs; the add-ons are one list answered as an exact set (pickAddons)
+    // 6. commit with the repo (default) or keep on this machine (= --private). Asked before the add-ons: the gauge row
+    //    says where it writes, which depends on this answer. A public repo makes every record public — say so here.
+    if (!flags.private) {
+      privPick = (await choose(M({
+        en: '\nPut flightwake\'s files in the repo (committed, so teammates get them on pull)?\n'
+          + '  Records, decisions and traps under .flightwake/ are ordinary repo files. If this repo is public, they are public\n'
+          + '  too — decide whether you want that. Option 2 keeps them on this machine only (.git/info/exclude; = --private).',
+        'zh-TW': '\n要把 flightwake 的檔案放進 repo 嗎(會 commit,隊友 pull 後也有)?\n'
+          + '  .flightwake/ 裡的紀錄、決策與坑都是一般的 repo 檔案。如果這是公開的 repo,它們也會跟著公開 — 請決定是否要公開。\n'
+          + '  選 2 則只留在這台電腦(寫進 .git/info/exclude;等同 --private)。',
+      }), [
+        M({ en: 'Put it in the repo (recommended)', 'zh-TW': '放進 repo(建議)' }),
+        M({ en: 'Keep it on this machine only (not committed)', 'zh-TW': '只留在這台電腦(不 commit)' }),
+      ], 0)) === 1;
+    }
+
+    // 7. add-ons: the core always installs; the add-ons are one list answered as an exact set (pickAddons)
     const sel = await pickAddons({ rows: rowsFor(agents), mode: 'init' });
     const { statusline, mod, orca } = withFlags(sel), roles = sel.has('roles');
 
-    // 7. repo type
+    // 8. repo type
     let profile = flags.profile;
     if (!profile) {
       profile = ['code', 'notes'][await choose(M({ en: '\nWhat kind of repo is this?', 'zh-TW': '\n這是哪種 repo?', 'zh-CN': '\n这是哪种 repo?', ja: '\nどんな repo ですか?' }), [
@@ -404,8 +424,7 @@ export async function runSetup({ io, flags = {}, ctx }) {
       ], 0)];
     }
 
-    // 8. --private is flag-only (never asked)
-    const opts = resolveOptions({ update: false, flags: { ...flags, lang, agents, statusline, orca, mod, profile }, det });
+    const opts = resolveOptions({ update: false, flags: { ...flags, private: !!flags.private || privPick, lang, agents, statusline, orca, mod, profile }, det });
     return await confirmAndRun({ mode: 'init', gitInit, opts, roles, addons: [...sel] });
   } catch (e) {
     if (e === INTERRUPT) return cancelled(130);
@@ -428,7 +447,7 @@ export async function runSetup({ io, flags = {}, ctx }) {
     const ordered = (rs) => new Set(ADDON_KEYS.filter((k) => rs.some((r) => r.key === k)));
     if (!selectable.length) return ordered(fixed);
     // The gauge's "committed settings" line is wrong for a private install (it writes settings.local.json)
-    const priv = flags.private || (mode === 'add' && det.private);
+    const priv = flags.private || privPick || (mode === 'add' && det.private);
     say(mode === 'add'
       ? M({ en: '\nAdd-ons — ✓ = already installed (kept as is), * = recommended:', 'zh-TW': '\n附加元件 — ✓ = 已安裝(保持不動),* = 建議:', 'zh-CN': '\n附加组件 — ✓ = 已安装(保持不动),* = 建议:', ja: '\nアドオン — ✓ = インストール済(そのまま)、* = おすすめ:' })
       : M({ en: '\nThe core (records, the four skills, the wrap-up hook) is always installed. Optional add-ons — * = recommended:', 'zh-TW': '\n核心(紀錄、四個 skill、收尾 hook)一律安裝。以下是選配的附加元件 — * = 建議:', 'zh-CN': '\n核心(记录、四个 skill、收尾 hook)一律安装。以下是选配的附加组件 — * = 建议:', ja: '\nコア(記録・4 つの skill・締めの hook)は常にインストールされます。以下はオプション — * = おすすめ:' }));

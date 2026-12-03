@@ -772,7 +772,7 @@ pass "無指令 == init(含 TTY 下不提問);pty-run 逾時/Ctrl-C 行為"
 
 # 27. setup 問答流程(driver 注入答案):全預設只裝核心
 newrepo "$TMP/sd-default" >/dev/null
-out=$(node "$DRIVE" --orca=0 -- "" 2 "" "" "" 2>&1) || fail "全預設 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" 2 "" "" "" "" 2>&1) || fail "全預設 setup 應成功(out: $out)"
 echo "$out" | grep -q 'Orca collaboration (' && fail "--orca=0 時不得出現 Orca 題目"
 [ -f .flightwake/STATE.md ] && [ -f .claude/skills/fw-record/SKILL.md ] || fail "全預設應裝核心"
 grep -q 'statusLine' .claude/settings.json && fail "全預設不得裝 statusLine"
@@ -782,18 +782,18 @@ grep -q '<!-- flightwake:begin v[0-9.]* lang=en -->' AGENTS.md || fail "全預�
 grep -q 'profile=' AGENTS.md && fail "全預設(程式專案)marker 不得帶 profile="
 # 附加元件清單只選一項(取代語意:選的就是全部)
 newrepo "$TMP/sd-sl" >/dev/null; echo "# 我的" > CLAUDE.md
-node "$DRIVE" --orca=0 -- "" "" 1 "" y >/dev/null || fail "statusline 單選 setup 應成功"
+node "$DRIVE" --orca=0 -- "" "" "" 1 "" y >/dev/null || fail "statusline 單選 setup 應成功"
 grep -q 'statusLine' .claude/settings.json || fail "清單選 1 應寫入 statusLine"
 [ -e .claude/skills/flightwake-mod ] && fail "只選 1 不得裝 mod"
 [ -e .claude/skills/fw-roles ] && fail "只答 statusline 不得裝 roles"
 grep -q 'flightwake-orca' CLAUDE.md && fail "只答 statusline 不得有 Orca 區塊"
 newrepo "$TMP/sd-roles" >/dev/null
-node "$DRIVE" --orca=0 -- "" 2 3 "" y >/dev/null || fail "roles 單選 setup 應成功"
+node "$DRIVE" --orca=0 -- "" 2 "" 3 "" y >/dev/null || fail "roles 單選 setup 應成功"
 [ -f .claude/skills/fw-roles/SKILL.md ] || [ -f .agents/skills/fw-roles/SKILL.md ] || fail "清單選 3 應裝 fw-roles"
 grep -q 'statusLine' .claude/settings.json && fail "只答 roles 不得裝 statusLine"
 grep -rq 'flightwake-orca' --include='*.md' . && fail "只答 roles 不得有 Orca 區塊"
 newrepo "$TMP/sd-orca" >/dev/null
-out=$(node "$DRIVE" --orca=1 -- "" 2 "" "" y 2>&1) || fail "Orca 單選 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=1 -- "" 2 "" "" "" y 2>&1) || fail "Orca 單選 setup 應成功(out: $out)"
 echo "$out" | grep -q 'Orca collaboration (' || fail "--orca=1 時應出現 Orca 題目"
 echo "$out" | grep -q '\[\*\] 4) Orca collaboration (' || fail "在 Orca 裡(ORCA_* env)Orca 應預選(got: $out)"
 grep -q 'flightwake-orca:begin' AGENTS.md || fail "Orca 預選 + Enter 應寫入 Orca 區塊"
@@ -801,19 +801,19 @@ grep -q 'flightwake-orca:begin' AGENTS.md || fail "Orca 預選 + Enter 應寫入
 grep -q 'statusLine' .claude/settings.json && fail "只答 Orca 不得裝 statusLine"
 # Orca 預選但答 0 → 不寫區塊;PATH 上只有 orca 程式(可能是 GNOME 螢幕閱讀器)→ 列出但不預選
 newrepo "$TMP/sd-orca-n" >/dev/null
-node "$DRIVE" --orca=1 -- "" 2 0 "" y >/dev/null || fail "Orca 預選但答 0 的 setup 應成功"
+node "$DRIVE" --orca=1 -- "" 2 "" 0 "" y >/dev/null || fail "Orca 預選但答 0 的 setup 應成功"
 grep -q 'flightwake-orca' AGENTS.md && fail "Orca 預選但答 0,不得寫區塊"
 newrepo "$TMP/sd-orca-path" >/dev/null
-out=$(node "$DRIVE" --orca=path -- "" 2 "" "" y 2>&1) || fail "--orca=path 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=path -- "" 2 "" "" "" y 2>&1) || fail "--orca=path 的 setup 應成功(out: $out)"
 echo "$out" | grep -q '\[ \] 4) Orca collaboration (' || fail "PATH 上只有 orca 時應列出 Orca 但不預選(got: $out)"
 grep -q 'flightwake-orca' AGENTS.md && fail "PATH 上只有 orca、Enter 不得寫 Orca 區塊"
 # repo 類型選 2 → notes
 newrepo "$TMP/sd-notes" >/dev/null
-node "$DRIVE" --orca=0 -- "" 2 "" 2 y >/dev/null || fail "筆記型 setup 應成功"
+node "$DRIVE" --orca=0 -- "" 2 "" "" 2 y >/dev/null || fail "筆記型 setup 應成功"
 grep -q 'flightwake:begin v[0-9.]* lang=en profile=notes' AGENTS.md || fail "選筆記型 marker 應帶 profile=notes"
 # 旗標視為該題答案(不再提問)
 newrepo "$TMP/sd-flags" >/dev/null
-out=$(node "$DRIVE" --orca=0 --flags='{"lang":"en","agents":["codex"],"profile":"notes"}' -- "" y 2>&1) || fail "帶旗標 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 --flags='{"lang":"en","agents":["codex"],"profile":"notes"}' -- "" "" y 2>&1) || fail "帶旗標 setup 應成功(out: $out)"
 echo "$out" | grep -qF 'Language / ' && fail "給了 lang 旗標就不該再問語言"
 echo "$out" | grep -q 'What kind of repo' && fail "給了 profile 旗標就不該再問 repo 類型"
 grep -q 'profile=notes' AGENTS.md || fail "旗標 profile=notes 應生效"
@@ -826,7 +826,7 @@ rc=0; node "$DRIVE" --orca=0 -- n >/dev/null || rc=$?
 [ -z "$(ls -A)" ] || fail "拒絕 git init 後目錄應仍為空(got: $(ls -A | tr '\n' ' '))"
 rc=0; node "$DRIVE" --orca=0 -- "" >/dev/null || rc=$?
 [ "$rc" = 1 ] && [ -z "$(ls -A)" ] || fail "git init 題直接 Enter(預設否)應退出 1 且零寫入"
-node "$DRIVE" --orca=0 -- y "" 2 "" "" y >/dev/null || fail "同意 git init 並確認應成功"
+node "$DRIVE" --orca=0 -- y "" 2 "" "" "" y >/dev/null || fail "同意 git init 並確認應成功"
 [ -d .git ] && [ -d .flightwake ] || fail "同意後應建 .git 並安裝"
 # 已有安裝:告知現況;y → 更新(0);n → 1 且沒有檔案被改
 newrepo "$TMP/sd-exist" >/dev/null
@@ -898,24 +898,25 @@ chk_zero() { # $1 描述;其餘 = driver 答案;在目前目錄執行並比對�
   [ "$b" = "$(snap)" ] || fail "$desc:不得有任何寫入"
 }
 newrepo "$TMP/int-repo" >/dev/null
-chk_zero "最終確認 n" "" 2 "" "" n
-chk_zero "最終確認 no" "" 2 "" "" no
+chk_zero "最終確認 n" "" 2 "" "" "" n
+chk_zero "最終確認 no" "" 2 "" "" "" no
 chk_zero "語言題 ^D" ^D
 chk_zero "agent 題 ^D" "" ^D
-chk_zero "最終確認 ^D" "" 2 "" "" ^D
+chk_zero "最終確認 ^D" "" 2 "" "" "" ^D
 chk_zero "答案用完(隱含 EOF)" "" ""
 chk_zero "語言題 ^C" ^C
-chk_zero "附加元件題 ^C" "" 2 ^C
-chk_zero "repo 類型題 ^C" "" 2 "" ^C
-chk_zero "最終確認 ^C" "" 2 "" "" ^C
+chk_zero "放進 repo 題 ^C" "" 2 ^C
+chk_zero "附加元件題 ^C" "" 2 "" ^C
+chk_zero "repo 類型題 ^C" "" 2 "" "" ^C
+chk_zero "最終確認 ^C" "" 2 "" "" "" ^C
 mkdir -p "$TMP/int-nonrepo" && cd "$TMP/int-nonrepo"
 chk_zero "非 repo:git init 題 ^D" ^D
-chk_zero "非 repo:git init 答 y 後最終確認 n" y "" 2 "" "" n
-chk_zero "非 repo:git init 答 y 後 ^D" y "" 2 "" ^D
-chk_zero "非 repo:git init 答 y 後 ^C" y "" 2 ^C
+chk_zero "非 repo:git init 答 y 後最終確認 n" y "" 2 "" "" "" n
+chk_zero "非 repo:git init 答 y 後 ^D" y "" 2 "" "" ^D
+chk_zero "非 repo:git init 答 y 後 ^C" y "" 2 "" ^C
 [ ! -e .git ] || fail "非 repo 中斷後不得有 .git"
 # 帶旗標 gitInit 的非 repo 取消:也不得先建 .git
-b=$(snap); rc=0; node "$DRIVE" --orca=0 --flags='{"gitInit":true}' -- "" 2 "" "" n >/dev/null 2>&1 || rc=$?
+b=$(snap); rc=0; node "$DRIVE" --orca=0 --flags='{"gitInit":true}' -- "" 2 "" "" "" n >/dev/null 2>&1 || rc=$?
 [ "$rc" -ne 0 ] && [ "$b" = "$(snap)" ] && [ ! -e .git ] || fail "旗標 gitInit 但最終確認 n:不得建 .git"
 # 已安裝再中斷
 newrepo "$TMP/int-exist" >/dev/null; node "$CLI" init >/dev/null
@@ -1055,7 +1056,7 @@ pass "--private + roles:install 與 update 後 git status 皆乾淨"
 
 # 35. agent 題:偵測不到任何指令檔 → 直接問用哪些工具(可複選、不預選);偵測得到 → 維持「Enter 沿用」;最終確認預設是
 newrepo "$TMP/ag-none" >/dev/null
-out=$(node "$DRIVE" --orca=0 -- "" "" 1 0 "" "" 2>&1) || fail "無指令檔時選 claude 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" "" 1 "" 0 "" "" 2>&1) || fail "無指令檔時選 claude 的 setup 應成功(out: $out)"
 echo "$out" | grep -q 'Which AI coding tools' || fail "無指令檔時應直接問用哪些工具"
 echo "$out" | grep -q 'detected:' && fail "無指令檔時不得顯示偵測結果或預選"
 echo "$out" | grep -q 'Pick at least one' || fail "無指令檔時直接 Enter 應要求至少選一個(不得預設 codex)"
@@ -1063,15 +1064,15 @@ echo "$out" | grep -q 'Bottom gauge in Claude Code' || fail "選了 claude 應�
 grep -q 'flightwake:begin' CLAUDE.md || fail "選 claude 應寫入 CLAUDE.md"
 [ -e AGENTS.md ] && fail "只選 claude 不得建 AGENTS.md"
 newrepo "$TMP/ag-names" >/dev/null
-node "$DRIVE" --orca=0 -- "" "claude,gemini" 0 "" "" >/dev/null || fail "以名稱複選應成功"
+node "$DRIVE" --orca=0 -- "" "claude,gemini" "" 0 "" "" >/dev/null || fail "以名稱複選應成功"
 grep -q 'flightwake:begin' CLAUDE.md && grep -q 'flightwake:begin' GEMINI.md || fail "複選 claude,gemini 應寫兩個指令檔"
 [ -e AGENTS.md ] && fail "未選 codex 不得建 AGENTS.md"
 newrepo "$TMP/ag-bad" >/dev/null
-out=$(node "$DRIVE" --orca=0 -- "" "9,cursor" 2 "" "" "" 2>&1) || fail "輸入無效後重選應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" "9,cursor" 2 "" "" "" "" 2>&1) || fail "輸入無效後重選應成功(out: $out)"
 echo "$out" | grep -q 'Not recognized' || fail "無效的編號/名稱應被指出並重問"
 grep -q 'flightwake:begin' AGENTS.md || fail "重選 codex 後應寫 AGENTS.md"
 newrepo "$TMP/ag-found" >/dev/null; echo "# a" > AGENTS.md
-out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" 2>&1) || fail "偵測得到指令檔時 Enter 沿用應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" "" 2>&1) || fail "偵測得到指令檔時 Enter 沿用應成功(out: $out)"
 echo "$out" | grep -q 'detected: codex' || fail "偵測得到指令檔時應顯示偵測結果"
 echo "$out" | grep -q 'Which AI coding tools' && fail "偵測得到指令檔時不應改問工具清單"
 grep -q 'flightwake:begin' AGENTS.md || fail "Enter 沿用偵測結果應寫 AGENTS.md"
@@ -1191,11 +1192,11 @@ newrepo "$TMP/ax7a" >/dev/null; echo "# 我的" > CLAUDE.md
 summary_vs_writes "新裝全選項(private+statusline+mod+roles+Orca+notes)" --orca=1 --flags='{"private":true}' -- "" "claude,codex" "1 2 3 4" 2 ""
 grep -q 'flightwake-orca:begin' CLAUDE.local.md && [ -f .claude/skills/fw-roles/SKILL.md ] && [ -f .claude/skills/flightwake-mod/hooks/register.ts ] || fail "36.7 測試前提:全選項應已安裝"
 newrepo "$TMP/ax7b" >/dev/null
-summary_vs_writes "新裝全預設" --orca=0 -- "" 2 "" "" ""
+summary_vs_writes "新裝全預設" --orca=0 -- "" 2 "" "" "" ""
 sed -i.bak 's/flightwake:begin v[0-9.]*/flightwake:begin v0.0.1/' AGENTS.md && rm -f AGENTS.md.bak
 summary_vs_writes "已安裝 → 升級" -- "" ""
 mkdir -p "$TMP/ax7c" && cd "$TMP/ax7c"
-summary_vs_writes "非 repo:git init + 安裝" --orca=0 -- y "" 1 1 "" ""
+summary_vs_writes "非 repo:git init + 安裝" --orca=0 -- y "" 1 "" 1 "" ""
 [ -d .git ] || fail "36.7 測試前提:應已 git init"
 pass "36.7 setup 摘要與實際寫入的路徑集合一致(新裝全選項/全預設/升級/含 git init)"
 
@@ -1206,7 +1207,7 @@ for bad in constructor toString __proto__ hasOwnProperty; do
   rc=0; out=$(node "$CLI" init --agents=$bad 2>&1) || rc=$?
   [ "$rc" = 1 ] && echo "$out" | grep -q 'not recognized' || fail "37.1 init --agents=$bad 應被拒(rc=$rc: $out)"
   [ ! -e .flightwake ] || fail "37.1 init --agents=$bad 不得寫入"
-  out=$(node "$DRIVE" --orca=0 -- "" "$bad" 2 "" "" "" 2>&1) || fail "37.1 setup 答 $bad 後重選應成功(out: $out)"
+  out=$(node "$DRIVE" --orca=0 -- "" "$bad" 2 "" "" "" "" 2>&1) || fail "37.1 setup 答 $bad 後重選應成功(out: $out)"
   echo "$out" | grep -q "Not recognized: $bad" || fail "37.1 setup 應把 $bad 當成無法辨識(got: $out)"
   node "$CLI" doctor >/dev/null 2>&1 || fail "37.1 重選 codex 後 doctor 應 0"
 done
@@ -1246,7 +1247,7 @@ rc=0; out=$(node "$CLI" roles install 2>&1) || rc=$?
 [ -f "$TMP/ay4-out/fw-roles/KEEP" ] && [ "$rc" = 1 ] || fail "37.4 roles install 也不得重建 repo 外的 fw-roles(rc=$rc: $out)"
 # setup 選 roles 時同樣:預檢就拒,外部目錄與 repo 都不被寫
 newrepo "$TMP/ay4b" >/dev/null; mkdir -p "$TMP/ay4b-out" .claude && ln -s "$TMP/ay4b-out" .claude/skills
-b=$(fsnap); rc=0; out=$(node "$DRIVE" --orca=0 -- "" 1 3 "" 2>&1) || rc=$?
+b=$(fsnap); rc=0; out=$(node "$DRIVE" --orca=0 -- "" 1 "" 3 "" 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ -z "$(ls -A "$TMP/ay4b-out")" ] && [ "$b" = "$(fsnap)" ] || fail "37.4 setup(含 roles)遇 repo 外落點應在寫入前中止(rc=$rc: $out)"
 pass "37.4 roles 安裝/刷新走同一層防護:repo 外的 fw-roles 不被刪除或重建(update、roles install、setup)"
 
@@ -1263,7 +1264,7 @@ b=$(fsnap); rc=0; out=$(node "$CLI" init 2>&1) || rc=$?
 echo "$out" | grep -qE 'ENOENT|at .*\.mjs:[0-9]+' && fail "37.5 懸空 symlink 不得拋 ENOENT(got: $out)"
 echo "$out" | grep -q '\.claude' && echo "$out" | grep -qi 'symlink' || fail "37.5 懸空 symlink 應得到同樣的拒寫診斷(got: $out)"
 newrepo "$TMP/ay5c" >/dev/null; echo "# g" > GEMINI.md; mkdir -p .gemini && echo "{ bad" > .gemini/settings.json
-rc=0; out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" 2>&1) || rc=$?
+rc=0; out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" "" 2>&1) || rc=$?
 [ "$rc" = 1 ] || fail "37.5 setup 後 doctor 失敗時 setup 應非零(rc=$rc)"
 echo "$out" | grep -q '✅' && fail "37.5 doctor 失敗時 setup 不得印成功(got: $out)"
 echo "$out" | grep -qi 'doctor found' || fail "37.5 應說明 doctor 發現問題、安裝未完成(got: $out)"
@@ -1489,7 +1490,7 @@ pass "40.5 --private:mod 進排除、update 仍乾淨、private 後補裝也排�
 
 # 40.6 安裝語言經由 marker 傳給 mod(用 mod 自己的讀取邏輯驗):setup / init、profile=notes、CLAUDE.local.md、只剩 AGENTS.md 有 marker
 newrepo "$TMP/md6a" >/dev/null
-node "$DRIVE" --orca=0 -- 2 1 2 "" "" >/dev/null || fail "40.6 setup(zh-TW、claude、mod)應成功"
+node "$DRIVE" --orca=0 -- 2 1 "" 2 "" "" >/dev/null || fail "40.6 setup(zh-TW、claude、mod)應成功"
 [ -f $MODREL/hooks/register.ts ] || fail "40.6 setup 清單選 2 應裝 mod"
 [ "$(modlang)" = zh-TW ] || fail "40.6 setup 裝 zh-TW 後 mod 讀到的語言應為 zh-TW(got $(modlang))"
 newrepo "$TMP/md6b" >/dev/null
@@ -1510,25 +1511,25 @@ pass "40.6 安裝語言經 marker 傳給 mod:setup zh-TW、notes ja、CLAUDE.loc
 
 # 40.7 setup:mod 列只在選了 Claude Code 時出現、預選;摘要含 mod 路徑;兩者都選時一句話說明橫條與儀表
 newrepo "$TMP/md7a" >/dev/null
-out=$(node "$DRIVE" --orca=0 -- "" 2 "" "" "" 2>&1) || fail "40.7 只選 codex 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" 2 "" "" "" "" 2>&1) || fail "40.7 只選 codex 的 setup 應成功(out: $out)"
 echo "$out" | grep -q 'Claude Code mod —' && fail "40.7 沒選 Claude Code 不得列出 mod"
 newrepo "$TMP/md7b" >/dev/null; echo "# 我的" > CLAUDE.md
-out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" 2>&1) || fail "40.7 mod 預選的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" "" "" "" "" "" 2>&1) || fail "40.7 mod 預選的 setup 應成功(out: $out)"
 echo "$out" | grep -q '\[\*\] 2) Claude Code mod —' || fail "40.7 選了 Claude Code 應列出 mod 且預選(got: $out)"
 echo "$out" | grep -A3 'Claude Code mod —' | grep -q '2.1.287' && echo "$out" | grep -A3 'Claude Code mod —' | grep -qi 'trust' || fail "40.7 mod 列應提到 2.1.287 與第一次的資料夾信任(got: $out)"
 [ -f $MODREL/hooks/register.ts ] || fail "40.7 mod 預選,Enter 應安裝"
 newrepo "$TMP/md7b2" >/dev/null; echo "# 我的" > CLAUDE.md
-node "$DRIVE" --orca=0 -- "" "" 0 "" "" >/dev/null || fail "40.7 清單答 0 的 setup 應成功"
+node "$DRIVE" --orca=0 -- "" "" "" 0 "" "" >/dev/null || fail "40.7 清單答 0 的 setup 應成功"
 [ -e $MODREL ] && fail "40.7 清單答 0 不得安裝 mod"
 grep -q statusLine .claude/settings.json && fail "40.7 清單答 0 不得安裝 statusLine"
 newrepo "$TMP/md7c" >/dev/null; echo "# 我的" > CLAUDE.md
-out=$(node "$DRIVE" --orca=0 -- "" "" "1 2" "" "" 2>&1) || fail "40.7 儀表 + mod 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=0 -- "" "" "" "1 2" "" "" 2>&1) || fail "40.7 儀表 + mod 的 setup 應成功(out: $out)"
 echo "$out" | sed -n '/These paths will be written/,/Proceed/p' | grep -q "$MODREL/" || fail "40.7 摘要應列出 $MODREL/"
 [ -f $MODREL/hooks/register.ts ] && grep -q statusLine .claude/settings.json || fail "40.7 兩者都選應都安裝(不因 mod 而不裝儀表)"
 echo "$out" | grep -qi 'band above the prompt' && echo "$out" | grep -qi 'bottom gauge' || fail "40.7 兩者都選時結尾應說明橫條與底部儀表各顯示什麼(got: $out)"
 echo "$out" | grep -q 'flightwake-mod@skills-dir' || fail "40.7 setup 裝 mod 後結尾應說明角色守門的啟用方式"
 newrepo "$TMP/md7d" >/dev/null; echo "# 我的" > CLAUDE.md
-summary_vs_writes "新裝含 mod" --orca=0 -- "" "" 2 "" ""
+summary_vs_writes "新裝含 mod" --orca=0 -- "" "" "" 2 "" ""
 [ -f $MODREL/hooks/register.ts ] || fail "40.7 測試前提:mod 應已安裝"
 summary_vs_writes "已安裝(含 mod)→ 升級" -- "" ""
 pass "40.7 setup:mod 列只對 Claude 列出、預選(Enter 裝、0 不裝)、說明版本與信任;摘要 == 實際寫入;儀表與 mod 並存說明"
@@ -1664,7 +1665,7 @@ if [ "$HAVE_PY" = 1 ]; then
   PY3="$(command -v python3)"
   for ln in 1 2 3 4; do
     newrepo "$TMP/tty-$ln" >/dev/null
-    rc=0; env -u ORCA_APP_VERSION -u ORCA_TERMINAL_HANDLE -u ORCA_WORKSPACE_ID PATH="$NOCL" "$PY3" "$PTYANS" 60 "$NODE_BIN" "$CLI" setup -- "$ln" 1 2 "" n > "$TMP/tty-$ln.out" 2>&1 || rc=$?
+    rc=0; env -u ORCA_APP_VERSION -u ORCA_TERMINAL_HANDLE -u ORCA_WORKSPACE_ID PATH="$NOCL" "$PY3" "$PTYANS" 60 "$NODE_BIN" "$CLI" setup -- "$ln" 1 "" 2 "" n > "$TMP/tty-$ln.out" 2>&1 || rc=$?
     [ "$rc" = 1 ] || fail "43.1 lang=$ln:最終確認答 n 應退出 1(rc=$rc)"
     node -e '
       const fs = require("fs"); const raw = fs.readFileSync(process.argv[1], "utf8"); const ln = process.argv[2];
@@ -1915,22 +1916,22 @@ pass "46.1b userStatusline:CLAUDE_CONFIG_DIR 優先於 HOME/.claude、儀表的 
 
 # 46.2 setup 的語言題以 locale 預選(只是預選:Enter 沿用、號碼可改);旗標與既有安裝不問語言
 newrepo "$TMP/lc-tw" >/dev/null
-out=$(node "$DRIVE" --locale='{"LANG":"zh_TW.UTF-8"}' -- "" 2 "" "" "" 2>&1) || fail "46.2 LANG=zh_TW 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --locale='{"LANG":"zh_TW.UTF-8"}' -- "" 2 "" "" "" "" 2>&1) || fail "46.2 LANG=zh_TW 的 setup 應成功(out: $out)"
 echo "$out" | grep -q '^\[2\] $' || fail "46.2 LANG=zh_TW 時語言題預設應為 [2](got: $out)"
 echo "$out" | grep -qF 'LANG=zh_TW.UTF-8' && echo "$out" | grep -q '整個團隊共用' || fail "46.2 題下應以繁中說明依據(LANG=zh_TW.UTF-8)與全隊共用(got: $out)"
 grep -q 'flightwake:begin v[0-9.]* lang=zh-TW' AGENTS.md || fail "46.2 Enter 沿用預選應裝 zh-TW(got: $(markers))"
 echo "$out" | grep -q '  lang=zh-TW · ' || fail "46.2 路徑清單前應重述 lang=zh-TW(got: $out)"
 no_notice "setup(新裝)" "$out"
 newrepo "$TMP/lc-c" >/dev/null
-out=$(node "$DRIVE" --locale='{"LANG":"C"}' -- "" 2 "" "" "" 2>&1) || fail "46.2 LANG=C 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --locale='{"LANG":"C"}' -- "" 2 "" "" "" "" 2>&1) || fail "46.2 LANG=C 的 setup 應成功(out: $out)"
 echo "$out" | grep -q '^\[1\] $' || fail "46.2 LANG=C 時語言題預設應為 [1](got: $out)"
 echo "$out" | grep -q '預選' && fail "46.2 en 時題下不得多印說明(got: $out)"
 grep -q 'flightwake:begin v[0-9.]* lang=en' AGENTS.md || fail "46.2 LANG=C 應裝 en(got: $(markers))"
 newrepo "$TMP/lc-intl" >/dev/null
-out=$(node "$DRIVE" --intl=zh-Hant-TW -- "" 2 "" "" "" 2>&1) || fail "46.2 Intl=zh-Hant-TW 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --intl=zh-Hant-TW -- "" 2 "" "" "" "" 2>&1) || fail "46.2 Intl=zh-Hant-TW 的 setup 應成功(out: $out)"
 echo "$out" | grep -q '^\[2\] $' && echo "$out" | grep -q '系統語系 zh-Hant-TW' || fail "46.2 只有 Intl 時應預選 [2] 並註明系統語系(got: $out)"
 newrepo "$TMP/lc-flag" >/dev/null
-out=$(node "$DRIVE" --flags='{"lang":"ja"}' --locale='{"LANG":"zh_TW.UTF-8"}' -- 2 "" "" "" 2>&1) || fail "46.2 帶 lang 旗標的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --flags='{"lang":"ja"}' --locale='{"LANG":"zh_TW.UTF-8"}' -- 2 "" "" "" "" 2>&1) || fail "46.2 帶 lang 旗標的 setup 應成功(out: $out)"
 echo "$out" | grep -qF 'Language / ' && fail "46.2 給了 lang 旗標就不問語言(got: $out)"
 grep -q 'flightwake:begin v[0-9.]* lang=ja' AGENTS.md || fail "46.2 lang 旗標優先於 locale(got: $(markers))"
 newrepo "$TMP/lc-exist" >/dev/null; node "$CLI" init >/dev/null
@@ -1972,7 +1973,7 @@ has_sl() { grep -q statusLine .claude/settings.json 2>/dev/null; }
 has_mod() { [ -f $MODREL/hooks/register.ts ]; }
 has_roles() { [ -e .claude/skills/fw-roles ]; }
 cl_repo ck-def
-out=$(node "$DRIVE" -- "" "" "" "" "" 2>&1) || fail "46.4 清單 Enter 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" "" "" "" 2>&1) || fail "46.4 清單 Enter 的 setup 應成功(out: $out)"
 has_sl && has_mod || fail "46.4 Enter 應裝預選的儀表與 mod(got: $out)"
 has_roles && fail "46.4 roles 永不預選"
 for s in '[*] 1) Bottom gauge in Claude Code' '[*] 2) Claude Code mod —' '[ ] 3) Team roles' 'teammates see it' \
@@ -1982,81 +1983,96 @@ done
 echo "$out" | grep -qF '] 4) ' && fail "46.4 不在 Orca 裡不得列出附加元件 4)(got: $out)"
 no_notice "setup(清單 Enter)" "$out"
 cl_repo ck-0
-out=$(node "$DRIVE" -- "" "" 0 "" "" 2>&1) || fail "46.4 清單 0 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" 0 "" "" 2>&1) || fail "46.4 清單 0 的 setup 應成功(out: $out)"
 has_sl || has_mod || has_roles && fail "46.4 清單 0 只裝核心"
 [ -f .flightwake/STATE.md ] && echo "$out" | grep -qF '→ no add-ons (the core only)' || fail "46.4 清單 0 應裝核心並說明(got: $out)"
 cl_repo ck-3
-node "$DRIVE" -- "" "" 3 "" "" >/dev/null || fail "46.4 清單 3 的 setup 應成功"
+node "$DRIVE" -- "" "" "" 3 "" "" >/dev/null || fail "46.4 清單 3 的 setup 應成功"
 has_roles && ! has_sl && ! has_mod || fail "46.4 清單 3 = 只有 roles(取代語意,不含預選的儀表與 mod)"
 cl_repo ck-names
-node "$DRIVE" -- "" "" "mod roles" "" "" >/dev/null || fail "46.4 清單以名稱作答應成功"
+node "$DRIVE" -- "" "" "" "mod roles" "" "" >/dev/null || fail "46.4 清單以名稱作答應成功"
 has_mod && has_roles && ! has_sl || fail "46.4 清單「mod roles」= mod + roles、沒有儀表"
 cl_repo ck-comma
-node "$DRIVE" -- "" "" "1,3" "" "" >/dev/null || fail "46.4 清單以逗號作答應成功"
+node "$DRIVE" -- "" "" "" "1,3" "" "" >/dev/null || fail "46.4 清單以逗號作答應成功"
 has_sl && has_roles && ! has_mod || fail "46.4 清單「1,3」= 儀表 + roles、沒有 mod"
 cl_repo ck-bad5
-out=$(node "$DRIVE" -- "" "" 5 2 "" "" 2>&1) || fail "46.4 清單答 5 後重答應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" 5 2 "" "" 2>&1) || fail "46.4 清單答 5 後重答應成功(out: $out)"
 echo "$out" | grep -qF 'Not an option: 5' && has_mod && ! has_sl && ! has_roles || fail "46.4 清單答 5 應指出並重問,重答 2 = 只有 mod(got: $out)"
 cl_repo ck-bady
-out=$(node "$DRIVE" -- "" "" y 0 "" "" 2>&1) || fail "46.4 清單答 y 後重答應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" y 0 "" "" 2>&1) || fail "46.4 清單答 y 後重答應成功(out: $out)"
 echo "$out" | grep -qF 'Not an option: y' || fail "46.4 清單答 y 應指出不是選項(got: $out)"
 cl_repo ck-bad01
-out=$(node "$DRIVE" -- "" "" "0 1" 0 "" "" 2>&1) || fail "46.4 清單答「0 1」後重答應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" "0 1" 0 "" "" 2>&1) || fail "46.4 清單答「0 1」後重答應成功(out: $out)"
 echo "$out" | grep -qF 'Not an option: 0' || fail "46.4 0 與其他編號混用應指出(got: $out)"
 has_sl || has_mod && fail "46.4 清單「0 1」被拒、重答 0 → 只裝核心"
 newrepo "$TMP/ck-codex" >/dev/null
-out=$(node "$DRIVE" -- "" 2 "" "" "" 2>&1) || fail "46.4 只選 codex 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" -- "" 2 "" "" "" "" 2>&1) || fail "46.4 只選 codex 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[ ] 3) Team roles' && echo "$out" | grep -qF 'Enter = none' || fail "46.4 只選 codex:只列 roles(不預選),Enter = none(got: $out)"
 echo "$out" | grep -q '1) Bottom gauge' && fail "46.4 只選 codex 不得列出儀表(got: $out)"
 newrepo "$TMP/ck-orca" >/dev/null
-out=$(node "$DRIVE" --orca=1 -- "" 2 "" "" "" 2>&1) || fail "46.4 在 Orca 裡的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=1 -- "" 2 "" "" "" "" 2>&1) || fail "46.4 在 Orca 裡的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[*] 4) Orca collaboration (' && grep -q 'flightwake-orca:begin' AGENTS.md || fail "46.4 在 Orca 裡 Orca 應預選、Enter 寫入區塊(got: $out)"
 newrepo "$TMP/ck-orcapath" >/dev/null
-out=$(node "$DRIVE" --orca=path -- "" 2 "" "" "" 2>&1) || fail "46.4 PATH 上只有 orca 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --orca=path -- "" 2 "" "" "" "" 2>&1) || fail "46.4 PATH 上只有 orca 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[ ] 4) Orca collaboration (' && echo "$out" | grep -q 'not running inside Orca' || fail "46.4 PATH 上只有 orca:列出、說明、不預選(got: $out)"
 grep -q 'flightwake-orca' AGENTS.md && fail "46.4 PATH 上只有 orca,Enter 不得寫 Orca 區塊"
 cl_repo ck-flagmod
-out=$(node "$DRIVE" --flags='{"mod":true}' -- "" "" 0 "" "" 2>&1) || fail "46.4 帶 --mod 旗標的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --flags='{"mod":true}' -- "" "" "" 0 "" "" 2>&1) || fail "46.4 帶 --mod 旗標的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[+] 2) Claude Code mod (--mod)' && has_mod && ! has_sl || fail "46.4 --mod 旗標鎖定 mod 列;0 只拿掉其他 → mod、沒有儀表(got: $out)"
 cl_repo ck-foreign; mkdir -p .claude && echo '{"statusLine":{"type":"command","command":"my-sl"}}' > .claude/settings.json
-out=$(node "$DRIVE" -- "" "" "" "" "" 2>&1) || fail "46.4 repo 已有別的 statusLine 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" "" "" "" 2>&1) || fail "46.4 repo 已有別的 statusLine 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[-] 1) Bottom gauge' && echo "$out" | grep -q 'not available' || fail "46.4 repo 已有別的 statusLine:儀表列標 - 並說明不可用(got: $out)"
 [ "$(node -e 'console.log(require("./.claude/settings.json").statusLine.command)')" = my-sl ] || fail "46.4 repo 原有的 statusLine 不得被取代"
 has_mod || fail "46.4 儀表不可用時 Enter 仍裝預選的 mod"
 cl_repo ck-foreign-pick; mkdir -p .claude && echo '{"statusLine":{"type":"command","command":"my-sl"}}' > .claude/settings.json
-out=$(node "$DRIVE" -- "" "" 1 "" "" "" 2>&1) || fail "46.4 選了不可用的儀表後重答應成功(out: $out)"
+out=$(node "$DRIVE" -- "" "" "" 1 "" "" "" 2>&1) || fail "46.4 選了不可用的儀表後重答應成功(out: $out)"
 echo "$out" | grep -qF 'Not available here: 1) bottom gauge' || fail "46.4 選不可用的列應說明並重問(got: $out)"
 [ "$(echo "$out" | grep -c 'Enter = the \* ones')" = 2 ] || fail "46.4 不可用時應重問附加元件題一次(got: $out)"
 [ "$(node -e 'console.log(require("./.claude/settings.json").statusLine.command)')" = my-sl ] && has_mod || fail "46.4 不可用重問後 Enter = mod、原 statusLine 不動"
 cl_repo ck-foreign-flag; mkdir -p .claude && echo '{"statusLine":{"type":"command","command":"my-sl"}}' > .claude/settings.json
-out=$(node "$DRIVE" --flags='{"statusline":true}' -- "" "" "" "" "" 2>&1) || fail "46.4 別的 statusLine + --statusline 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --flags='{"statusline":true}' -- "" "" "" "" "" "" 2>&1) || fail "46.4 別的 statusLine + --statusline 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF 'already has another statusLine — not overwriting' || fail "46.4 --statusline 遇到別的 statusLine 不得默默丟掉,應印 install 的原因(got: $out)"
 [ "$(node -e 'console.log(require("./.claude/settings.json").statusLine.command)')" = my-sl ] || fail "46.4 --statusline 也不得取代 repo 原有的 statusLine"
 newrepo "$TMP/ck-codex-sl" >/dev/null
-out=$(node "$DRIVE" --flags='{"statusline":true,"agents":["codex"]}' -- "" "" "" "" 2>&1) || fail "46.4 codex + --statusline 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --flags='{"statusline":true,"agents":["codex"]}' -- "" "" "" "" "" 2>&1) || fail "46.4 codex + --statusline 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[+] 1) bottom gauge (--statusline)' && echo "$out" | grep -qF 'add-ons=gauge' && has_sl || fail "46.4 codex + --statusline:旗標列鎖定並安裝儀表(同 init --statusline --agents=codex)(got: $out)"
 newrepo "$TMP/ck-codex-mod" >/dev/null
-out=$(node "$DRIVE" --flags='{"mod":true,"agents":["codex"]}' -- "" "" "" "" 2>&1) || fail "46.4 codex + --mod 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --flags='{"mod":true,"agents":["codex"]}' -- "" "" "" "" "" 2>&1) || fail "46.4 codex + --mod 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF 'skip flightwake-mod' && ! has_mod || fail "46.4 codex + --mod:install 應說明 mod 只給 Claude Code 並略過(got: $out)"
 echo "$out" | grep -qF 'add-ons=-' || fail "46.4 codex + --mod:摘要不得列出不會安裝的 mod(got: $out)"
 cl_repo ck-usersl
-out=$(node "$DRIVE" --user-statusline=1 -- "" "" "" "" "" 2>&1) || fail "46.4 使用者已有 status line 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --user-statusline=1 -- "" "" "" "" "" "" 2>&1) || fail "46.4 使用者已有 status line 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[ ] 1) Bottom gauge' && echo "$out" | grep -q 'your own status line' || fail "46.4 使用者已有 status line:儀表不預選並說明(got: $out)"
 ! has_sl && has_mod || fail "46.4 使用者已有 status line:Enter = 只有 mod"
 cl_repo ck-oldcl
-out=$(node "$DRIVE" --claude=2.1.100 -- "" "" "" "" "" 2>&1) || fail "46.4 舊版 Claude Code 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --claude=2.1.100 -- "" "" "" "" "" "" 2>&1) || fail "46.4 舊版 Claude Code 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[ ] 2) Claude Code mod —' && echo "$out" | grep -qF '2.1.100' || fail "46.4 Claude Code 太舊:mod 不預選並說明版本(got: $out)"
 ! has_mod && has_sl || fail "46.4 Claude Code 太舊:Enter = 只有儀表"
 cl_repo ck-newcl
-out=$(node "$DRIVE" --claude=2.1.300 -- "" "" "" "" "" 2>&1) || fail "46.4 新版 Claude Code 的 setup 應成功(out: $out)"
+out=$(node "$DRIVE" --claude=2.1.300 -- "" "" "" "" "" "" 2>&1) || fail "46.4 新版 Claude Code 的 setup 應成功(out: $out)"
 echo "$out" | grep -qF '[*] 2) Claude Code mod —' || fail "46.4 Claude Code 夠新:mod 預選(got: $out)"
 cl_repo ck-priv; git add CLAUDE.md; git commit -qm base
 out=$(node "$DRIVE" --flags='{"private":true}' -- "" "" "" "" "" 2>&1) || fail "46.4 private 的 setup 應成功(out: $out)"
 echo "$out" | grep -q 'teammates see it' && fail "46.4 private 時不得說儀表寫進會 commit 的 settings.json(got: $out)"
 grep -q statusLine .claude/settings.local.json && [ ! -e .claude/settings.json ] || fail "46.4 private 的儀表應寫進 settings.local.json"
 [ -z "$(git --no-optional-locks status --porcelain)" ] || fail "46.4 private 安裝後 git status 應乾淨(got: $(git --no-optional-locks status --porcelain))"
+echo "$out" | grep -q 'Put flightwake' && fail "46.4 帶 --private 旗標時不再問要不要放進 repo(got: $out)"
+# 46.4b 新裝時問要不要放進 repo:預設放進;說明提醒公開 repo 會一起公開;選 2 = --private(git status 乾淨)
+cl_repo ck-put; git add CLAUDE.md; git commit -qm base
+out=$(node "$DRIVE" -- "" "" "" 0 "" "" 2>&1) || fail "46.4b 預設放進 repo 的 setup 應成功(out: $out)"
+echo "$out" | grep -q 'Put flightwake' && echo "$out" | grep -q 'If this repo is public' || fail "46.4b 應問要不要放進 repo 並提醒公開 repo(got: $out)"
+echo "$out" | grep -q '· private' && fail "46.4b 預設不應是 private(got: $out)"
+git --no-optional-locks status --porcelain | grep -q '.flightwake/' || fail "46.4b 預設放進 repo:.flightwake 應出現在 git status"
+cl_repo ck-keep; git add CLAUDE.md; git commit -qm base
+out=$(node "$DRIVE" -- "" "" 2 0 "" "" 2>&1) || fail "46.4b 選只留本機的 setup 應成功(out: $out)"
+echo "$out" | grep -q '· private' || fail "46.4b 選 2 應等同 --private(got: $out)"
+[ -z "$(git --no-optional-locks status --porcelain)" ] || fail "46.4b 選只留本機後 git status 應乾淨(got: $(git --no-optional-locks status --porcelain))"
+grep -q '^\.flightwake/' "$(git rev-parse --git-path info/exclude)" || fail "46.4b 選只留本機應寫進 .git/info/exclude"
+cl_repo ck-putzh; git add CLAUDE.md; git commit -qm base
+out=$(node "$DRIVE" --flags='{"lang":"zh-TW"}' -- "" "" 0 "" n 2>&1) || true
+echo "$out" | grep -q '要把 flightwake 的檔案放進 repo' && echo "$out" | grep -q '請決定是否要公開' || fail "46.4b 中文說明應提醒公開 repo(got: $out)"
 cl_repo ck-sw
-summary_vs_writes "新裝:清單預設(gauge+mod)" -- "" "" "" "" ""
+summary_vs_writes "新裝:清單預設(gauge+mod)" -- "" "" "" "" "" ""
 has_sl && has_mod || fail "46.4 測試前提:清單預設應裝儀表與 mod"
 pass "46.4 附加元件清單:預選(儀表+mod,roles 不)、0 / 編號 / 名稱 / 逗號取代語意、錯誤重問、codex / Orca(env 預選、PATH 不預選)、--mod 鎖定、別的 statusLine 不可選、個人 status line 與舊版 Claude 不預選、private、摘要 == 寫入"
 
@@ -2266,7 +2282,7 @@ pass "46.7 update --mod 印重開 / trust / /fw-mod 並建 0700 sessions;bare up
 if [ "$HAVE_PY" = 1 ]; then
   PTYANS="$SRC/test/pty-answers.py"; PY3="$(command -v python3)"
   newrepo "$TMP/lc-pty" >/dev/null
-  rc=0; env LC_MESSAGES=zh_TW.UTF-8 PATH="$NOCL" "$PY3" "$PTYANS" 60 "$NODE_BIN" "$CLI" setup -- "" 1 "" "" n > "$TMP/lc-pty.out" 2>&1 || rc=$?
+  rc=0; env LC_MESSAGES=zh_TW.UTF-8 PATH="$NOCL" "$PY3" "$PTYANS" 60 "$NODE_BIN" "$CLI" setup -- "" 1 "" "" "" n > "$TMP/lc-pty.out" 2>&1 || rc=$?
   [ "$rc" = 1 ] || fail "46.8 最終確認答 n 應退出 1(rc=$rc)"
   node -e '
     const raw = require("fs").readFileSync(process.argv[1], "utf8"); const bad = [];

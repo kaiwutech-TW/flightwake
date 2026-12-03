@@ -9,6 +9,9 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
 ## [Unreleased]
 
 ### Added
+- **`setup` asks whether to put flightwake in the repo** (default yes). The question says that in a public repo the
+  records, decisions and traps under `.flightwake/` are public too; answering 2 keeps them on this machine (same as
+  `--private`, which now answers this question instead of being flag-only).
 - **`npx flightwake update --all [--dry-run]`** upgrades every repo in `~/.flightwake/registry.json` in one go, from any
   folder. Each repo runs its own `update` (same options, same preflight); folders that are gone, folders without a
   flightwake marker and repos already on this version are skipped. An instruction or settings file that had uncommitted
