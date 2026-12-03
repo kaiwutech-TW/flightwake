@@ -1,8 +1,8 @@
 ---
-updated: 2026-11-17
+updated: 2026-12-03
 updated_by: Claude Code (Opus 5.5)
-latest_record: records/261117-global-mode.md
-health: green  # smoke 55 節全過(exit 0)、doctor 失敗 0 提醒 0、TRAPS 壓實回 20 條;全域模式未在 Kai 本機實裝、未在真 session 驗(見進行中)
+latest_record: records/261203-snyk-and-1.0-research.md
+health: green  # smoke 55 節全過(11-17,之後無程式變更)、TRAPS 20 條;網站 npm audit 0;本機 main 領先 origin 6 commit 未 push;全域模式未在真 session 驗
 ---
 <!-- flightwake STATE — 永遠短、永遠新。新 session 的第一站。 -->
 <!-- 規則:只寫「現在」與「下一步」;歷史去 records/,決策去 DECISIONS.md。 -->
@@ -22,6 +22,8 @@ npm latest 是 **v0.19.0**(2026-11-11,mod 0.5.0;發佈證據見 [[261111-release
 
 **2026-11-17**([[261117-global-mode]]):**全域模式實作完成(未發版)**:`npx flightwake global install|update|uninstall` 與 `init/update --global|--no-global`;Claude Code 改走 `~/.claude/skills/flightwake`(skills-dir plugin,DECISIONS 2026-11-17)、Codex 本機 marketplace 只放 skill、agy `plugin install`;三家真 CLI 在隔離 home 驗過。TRAPS 壓實 22 → 20(Kai 放行)。
 
+**2026-12-03**([[261203-snyk-and-1.0-research]]):Snyk(GitHub 匯入)只看 npm 套件會裝到的東西——停用 `website/package.json` 專案、根目錄 `.snyk` 排除非發佈資料夾(DECISIONS 同日);網站升到 astro 7.4.14(npm audit 0,建置結果不變、未重新部署)。1.0 外部研究存於 `docs/plans/memory-landscape-2026q4.research-fable.md`。
+
 **展示網站**:四語 Astro 網站在 Cloudflare Pages(Direct Upload),2026-11-11 改版並於 0.19.0 再部署：交接句與安裝指令在首屏、`/` 改英文(繁中在 `/zh-TW/`);證據見 [[261111-a5-trap-check]],指令見 `website/README.md`。2026-11-11 開了 Cloudflare Web Analytics(Pages 專案的開關，Cloudflare 部署時自動插入 beacon,不用 cookie;數字在 Pages 專案 →「指標」→ Web Analytics)。
 
 # 進行中(未完成勿刪)
@@ -33,6 +35,8 @@ npm latest 是 **v0.19.0**(2026-11-11,mod 0.5.0;發佈證據見 [[261111-release
 
 # 下一步入口
 
+0. **[Kai] push 與 Snyk 重測**:本機 main 領先 origin 6 個 commit(11-17 全域模式 3 個 + 12-03 三個);push 後到 Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效;`bin/` 剩 5 個 Low(判斷誤報)要不要標 Ignore。
+0. **[Kai] 1.0 規劃**:清單與順序見 [[261203-snyk-and-1.0-research]]「未完」;Fable 建議的三個小改動(以程式碼為準的一句、失效錨點檢查、防廠商工具改寫區塊)待 Kai 點頭再做。
 1. **[Kai] 對外推廣**(計畫 C):2026-11-11 已發 YouTube 四支、README 與網站影片、X 串文、Reddit 兩個每週串的留言、Threads、IG Reel、FB 專頁 Reel(連結見 [[261111-release-019]])。接下來:Reddit 獨立經驗文要等帳號有 karma 或改用個人帳號。文案 Kai 本人寫，實作者只做事實核對、不改寫。
 2. **[Kai]** 舊待決:roles 座位設計對只有 AGENTS.md 的 repo 的影響、`~/.claude/projects` 下的 scratch session 資料夾是否刪除;`~/.codex/config.toml` 裡兩條 `/Users/Shared/fw-demo/shop-api` 的信任設定與 `/Users/Shared/fw-demo` 是否清掉(錄影用，備份 `config.toml.bak`)。
 3. **[Kai] 全域模式實裝 + 發版**:同意後在本機跑 `npx flightwake global install`,再對要用的 repo 跑 `update --global`;之後發 0.20.0(update --all + 全域模式)。
