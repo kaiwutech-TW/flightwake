@@ -15,7 +15,7 @@
 ## 步驟
 
 ### R1 發 0.20.0
-- [ ] smoke 全綠(含 setup 新題目)
+- [x] smoke 全綠(含 setup 新題目;71fa307 時 56 節、102 ok)
 - [ ] push(main 上 7 個以上 commit)→ Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效
 - [ ] 版本 0.20.0、CHANGELOG 收版 → GitHub Release(觸發 `release.yml`:smoke 綠了才 npm publish)。**發佈前問 Kai。**
 
@@ -32,7 +32,7 @@
 
 ### R4 實驗性功能標示
 - [x] README、`docs/install*.md`、setup 清單、`--help`:fleet、spend、roles、Orca、Gemini CLI 標「實驗性(不在 1.0 相容承諾內)」
-- [ ] STATE「仍未驗」裡屬於這些功能的項目(F7 blocked、`/fw-fleet` 四語、spend token 不明)改列為實驗性功能的已知未驗,不擋 1.0
+- [x] STATE「仍未驗」裡屬於這些功能的項目(F7 blocked、`/fw-fleet` 四語、spend token 不明)改列為實驗性功能的已知未驗,不擋 1.0
 
 ### R5 相容承諾的範圍:`docs/spec.md` + 格式測試
 - [x] `docs/spec.md`:1.0 承諾不改壞的東西——`.flightwake/` 五種檔案的格式(STATE frontmatter、record frontmatter、DECISIONS 表格、TRAPS 條目欄位)、標記區塊格式、CLI 指令與旗標、hook 的輸入輸出;以及不承諾的(實驗性功能、訊息文字)
