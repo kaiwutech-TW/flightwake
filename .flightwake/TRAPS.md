@@ -5,6 +5,24 @@
 # 坑 Registry
 
 ---
+name: unreleased-changes-hide-behind-same-version
+type: gotcha
+status: active
+confidence: confirmed
+tags: [release, update, global, dogfooding]
+discovered: 2026-12-15
+paths: ["bin/update-all.mjs", "bin/global.mjs", "skills/**", "hooks/*.mjs"]
+commands: ["node bin/cli.mjs update --all", "node bin/cli.mjs global"]
+retire_when: "update --all 與全域更新會比內容(不只比版本號),或 doctor 會標出安裝內容與這份 checkout 不同時"
+generated: { by: "claude-code/fable-5.2", at: "2026-12-15T06:24:21Z" }
+---
+
+**症狀**:`node bin/cli.mjs update --all --dry-run` 回報「將升級 0、失敗 0、已是最新 36」,每個 repo 都是「已是這一版」;但 `diff -rq skills/zh-TW ~/.claude/skills/flightwake/skills` 顯示 `fw-trap`、`fw-coldstart` 不同,全域安裝的 `FLIGHTWAKE-GLOBAL` 仍寫 `flightwake 0.19.0`(內容是 2026-12-03 的)。要在測試 repo 驗的新 skill 文字其實還沒裝到任何地方。
+**根因**:`update --all` 只比標記區塊裡的版本號(`bin/update-all.mjs` 的 `cmpVersion`:相同就列「已是這一版」、較新就略過),全域安裝也只在版本較舊時才更新;`package.json` 的版本在兩次發版之間不變,所以這段期間 checkout 裡的改動送不到已安裝的 repo 與全域安裝。`cmpVersion` 逐段 `parseInt`,`0.20.0-rc.1` 會被當成比 `0.20.0` 新,預發版號因此也不能用來區分。
+**解法/繞法**:要讓未發版的內容生效:單一 repo 在該 repo 跑 `node <checkout>/bin/cli.mjs update`(不比版本,一律重寫);全域安裝跑 `node bin/cli.mjs global update`(同樣不比);要用 `update --all` 就先把 `package.json` 與 `.claude-plugin/plugin.json` 的版本往上調。注意反過來的後果:repo 一旦蓋上某個版本號,之後同版本號的 `update --all` 會略過它——蓋章之後到發版之間若又改了內容,發版時要再升一號,或逐 repo 重跑 `update`。這和 [[dogfood-dual-copy-drift]] 不是同一件事:那條講本 repo 內源頭與安裝副本兩份,這條講版本號是唯一的「有沒有變」訊號。
+**佐證**:2026-12-15 對照:版本 0.19.0 時 dry-run「將升級 0」而上述 diff 有差異;只把版本改成 0.20.0 後,dry-run 改列還沒升級的 repo(「將升級 5」),`global update` 後 diff 無輸出。程式位置:`bin/update-all.mjs` 的 `cmpVersion` 與其後兩個判斷(`c === 0` → current、`c > 0` → newer)、全域那段的 `cmpVersion(g.version, version) < 0`。
+
+---
 name: codex-plugin-hook-trust-covers-whole-plugin
 type: gotcha
 status: active

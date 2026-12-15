@@ -1,4 +1,4 @@
-<!-- flightwake:begin v0.19.0 lang=zh-TW -->
+<!-- flightwake:begin v0.20.0 lang=zh-TW -->
 ## flightwake 工作紀律
 
 本 repo 使用 flightwake(行車記錄器式工作框架):**記錄追隨工作,不引導工作**。
@@ -20,7 +20,7 @@
 坑只走 `/fw-trap`:不要讓 `/learn` 之類的工具把坑或教訓寫進 CLAUDE.md / AGENTS.md / GEMINI.md 或規則檔——這些檔裡的 flightwake 區塊由 `npx flightwake update` 管理。
 <!-- flightwake:end -->
 
-<!-- flightwake-orca:begin v0.19.0 lang=zh-TW -->
+<!-- flightwake-orca:begin v0.20.0 lang=zh-TW -->
 ## Orca 協作(flightwake 附加元件)
 
 在 Orca 裡工作、要找另一個 agent 討論或審查時:

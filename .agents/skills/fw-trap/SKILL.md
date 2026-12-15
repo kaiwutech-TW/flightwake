@@ -61,7 +61,7 @@ EOF
    指令跑不了(離線、舊版 flightwake、沒有 Node)→ 手動做同一件事:用新條目的 tags、paths 和關鍵錯誤字樣 grep
    `.flightwake/TRAPS.md`,有相近條目一樣三選一
 2. 依 `.flightwake/TRAPS.md` 檔頭示範的條目格式(OKF 式 frontmatter:name/type/status/confidence/tags/discovered)
-   寫進 `.flightwake/TRAPS.md` **最上面**
+   寫進 `.flightwake/TRAPS.md` **最上面**(標題的正下方,排在所有條目之前——包括那條 `{{…}}` 示範條目)
    選填 `paths` / `commands`——坑綁在特定檔案或指令上時才填,讓坑提示(Claude Code 與 Codex 的 PreToolUse hook,以及選配的 Claude Code mod)在 agent 碰到之後把這條提示出來:
    `paths: ["src/db/**", "*.sql"]`(repo 相對路徑的 glob;不含 `/` 的樣式比對任何深度的同名檔)、
    `commands: ["npm run migrate", "psql"]`(指令前綴,逐字比對)。不支援 regex。拿不準、或坑是觀念而不是某個位置?留空即可——
@@ -94,6 +94,7 @@ EOF
    TRAPS 照登(repo 登記簿必須自足:接手者與其他 agent 看不到你的個人記憶),
    **另存一份到你的使用者層記憶**(如 Claude 記憶),防其他 repo 重犯。
    跨範疇各存是分工不是重複:通用坑只記在單一 repo,換個 repo 就會再咬一次
-8. **這個 repo 有 Antigravity**(`.agents/hooks.json` 裡有 `flightwake-state-check`)**且條目有 `paths`**:寫完後跑
+8. **這個 repo 有 Antigravity**(`.agents/hooks.json` 裡有 `flightwake-state-check`;全域安裝的 repo 沒有這個檔,改看 AGENTS.md 裡
+   `flightwake:begin` 那一行的 `agents=` 有沒有 `agy`)**且條目有 `paths`**:寫完後跑
    `npx flightwake traps rules`。它會從 TRAPS.md 重新產生 `.agents/rules/flightwake-trap-*.md`,Antigravity 靠這些檔在改那些檔案之前
    看到這條坑。產生出來的檔不要手改。

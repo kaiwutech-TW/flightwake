@@ -8,6 +8,14 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
 
 ## [Unreleased]
 
+### Fixed
+- `/fw-trap` (en, zh-TW) skipped `npx flightwake traps rules` in a `--global` repo: it told the agent to look for
+  `flightwake-state-check` in `.agents/hooks.json`, a file a `--global` repo does not have, so Antigravity never got the rule
+  file for a new trap unless someone ran `doctor`. The step now also names the `agents=` list on the `flightwake:begin` line.
+  Seen in two of three real Claude Code sessions on 2026-12-15; a fourth session with the new text ran the command.
+- `/fw-trap` (en, zh-TW) says where "the top" of TRAPS.md is: under the heading, above every entry, the `{{…}}` example
+  included. Two of three sessions had put the new entry below the example.
+
 ### Changed
 - README (en, zh-TW): the OKF link points at the spec's current home (`open-knowledge-format/open-knowledge-format`, v0.3),
   and the paragraph no longer calls `[[links]]` an OKF convention — OKF 0.3 counts only standard Markdown links.

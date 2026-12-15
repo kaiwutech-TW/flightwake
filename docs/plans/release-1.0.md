@@ -18,11 +18,13 @@
 - [x] smoke 全綠(含 setup 新題目;71fa307 時 56 節、102 ok)
 - [ ] push(main 上 7 個以上 commit)→ Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效
 - [ ] 版本 0.20.0、CHANGELOG 收版 → GitHub Release(觸發 `release.yml`:smoke 綠了才 npm publish)。**發佈前問 Kai。**
+  - 2026-12-15:版本號已在本機改成 0.20.0(mod 0.6.0),CHANGELOG 還沒收版、沒有 push、沒有發佈。Kai 本機 `~/orca` 下 33 個 repo、測試 repo 與全域安裝已用這份 checkout 升到 0.20.0——之後到發佈前若再改 skill 或 hook,見 TRAPS `unreleased-changes-hide-behind-same-version`。
 
 ### R2 全域模式真 session 驗證(Kai 已同意在本機裝)
 - [x] 備份 `~/.codex/config.toml` → 從 repo 跑 `node bin/cli.mjs global install`(npm 上的 0.19.0 沒有這個指令)
 - [x] 對一個測試 repo 跑 `update --global`(實際用新 repo `init --global`:`/Users/Shared/fw-global-test`;順手修了 `init --global` 的 git add 提示)
 - [ ] Kai 在 Claude Code、Codex、agy 各開新 session:`/fw-*` skill 叫得到;Claude Code 與 agy 的收尾提醒只響一次
+  - 2026-12-15:Claude Code 這一半有了部分證據——六場無頭的新 session(`claude -p`)裡 `flightwake:fw-*` 四個 skill 都載入、叫得到,全域的坑提示 hook 有觸發([[261215-okf-real-session-tests]])。收尾提醒響幾次沒看;互動式 session、Codex、agy 仍未驗。
 - [ ] 結果寫進 record;未驗的平台在文件標明
 
 ### R3 外部研究的三個小改動
