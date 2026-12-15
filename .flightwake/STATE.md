@@ -1,8 +1,8 @@
 ---
-updated: 2026-12-03
-updated_by: Claude Code (Opus 5.5)
-latest_record: records/261203-release-1.0-groundwork.md
-health: green  # smoke 56 節全過、node --test 9 pass、doctor 0(2026-12-03);未 push;全域模式已裝 Kai 本機、真 session 未驗;Windows CI 未跑
+updated: 2026-12-15
+updated_by: Claude Code (Fable 5.2)
+latest_record: records/261215-okf-02-03-in-traps.md
+health: green  # smoke 56 節全過、node --test 20 pass、mod 551 pass、validate --strict 兩處通過、doctor 0(2026-12-15,各自單獨執行;tsc 沒跑——repo 裡沒有 TypeScript);未 push;OKF 新欄位與全域模式都還沒在真 session 驗;Windows CI 未跑
 ---
 <!-- flightwake STATE — 永遠短、永遠新。新 session 的第一站。 -->
 <!-- 規則:只寫「現在」與「下一步」;歷史去 records/,決策去 DECISIONS.md。 -->
@@ -26,18 +26,22 @@ npm latest 是 **v0.19.0**(2026-11-11,mod 0.5.0;發佈證據見 [[261111-release
 
 **2026-12-03 下午**([[261203-release-1.0-groundwork]]):Kai 同意 1.0 計畫,**執行清單與勾選狀態在 `docs/plans/release-1.0.md`**(以它為準)。已完成 R3–R7 與 setup「放進 repo」題;全域模式已裝在 Kai 本機(測試 repo `/Users/Shared/fw-global-test`)。
 
+**2026-12-13 與 12-15**([[261215-okf-02-03-in-traps]],未發版,CHANGELOG `[Unreleased]`):OKF 出了 0.3,Kai 決定維持零依賴並把 0.2、0.3 的觀念補進 TRAPS(DECISIONS 2026-12-13、2026-12-15)。坑條目可選填 `superseded_by`、`generated`、`verified`、`stale_after`、`sources`(寫法和 OKF 相同);`traps stats` 列出 trust tier、過期待查的條目與讀不懂的欄位;坑提示把過期的條目標成 `stale since …`;`status` 沒定義過的值不再算 active;`npx flightwake traps export --okf=<資料夾>` 把坑輸出成 OKF 0.3 bundle。新欄位與輸出都列實驗性(`docs/spec.md`);逐版對照表與不採用的三項在 `docs/okf.zh-TW.md`。
+
 **展示網站**:四語 Astro 網站在 Cloudflare Pages(Direct Upload),2026-11-11 改版並於 0.19.0 再部署：交接句與安裝指令在首屏、`/` 改英文(繁中在 `/zh-TW/`);證據見 [[261111-a5-trap-check]],指令見 `website/README.md`。2026-11-11 開了 Cloudflare Web Analytics(Pages 專案的開關，Cloudflare 部署時自動插入 beacon,不用 cookie;數字在 Pages 專案 →「指標」→ Web Analytics)。
 
 # 進行中(未完成勿刪)
 
 - **1.0 執行中**:剩 R1(push、Snyk 重測、發 0.20.0)、R2(Kai 在三家開新 session 驗全域模式)、R6 Windows CI 結果、R8 發 1.0——見 `docs/plans/release-1.0.md`。
+- **OKF 欄位還沒在真 session 驗過**(清單在 [[261215-okf-02-03-in-traps]] 的「未驗」):agent 照 `/fw-trap` 寫新欄位、過期標記實際出現、上游 `okf-consume` skill 讀我們的輸出、Codex 與 agy。欄位的具體設計是實作者做的,Kai 只定了方向、還沒逐項看過。
 - **實驗性功能的已知未驗**(不擋 1.0,`docs/spec.md`):F7 blocked 的直接觀察、`/fw-fleet` 四語輸出、spend 熱重載後「token 不明」;另有權限對話框按「否」不被記、Codex hook trust 的 bypass 對照。
 - **小 bug 不修**(實驗性功能):面板「本 session」列寫死工作中(`features/panel.ts` 的 `isSelf ? 'working'`)。
 - 慣例演進採讀取端容忍(DECISIONS 2026-07-18),容忍不了時再議遷移工具。
 
 # 下一步入口
 
-0. **[Kai] push 與 Snyk 重測**:本機 main 領先 origin 10 個 commit;push 後到 Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效;`bin/` 剩 5 個 Low(判斷誤報)要不要標 Ignore。
+0. **[Kai] push 與 Snyk 重測**:本機 main 領先 origin 12 個 commit;push 後到 Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效;`bin/` 剩 5 個 Low(判斷誤報)要不要標 Ignore。
+0. **OKF 真 session 實測**:在 `/Users/Shared/fw-global-test` 開新 session,請 agent 用 `/fw-trap` 登記一條坑,再放一條已過期的條目去碰它;可以和下面第 3 項(全域模式驗證)一起做。**[Kai]** DECISIONS 2026-09-28 寫 flightwake-tower 在 `~/orca/flightwake-tower`,2026-12-13 這台機器上找不到——它的輸出器已由核心的 `traps export` 取代,跨 repo 查詢若還要,請告知它在哪。
 0. **1.0 計畫**:照 `docs/plans/release-1.0.md` 的未勾選項續做。
 1. **[Kai] 對外推廣**(計畫 C):2026-11-11 已發 YouTube 四支、README 與網站影片、X 串文、Reddit 兩個每週串的留言、Threads、IG Reel、FB 專頁 Reel(連結見 [[261111-release-019]])。接下來:Reddit 獨立經驗文要等帳號有 karma 或改用個人帳號。文案 Kai 本人寫，實作者只做事實核對、不改寫。
 2. **[Kai]** 舊待決:roles 座位設計對只有 AGENTS.md 的 repo 的影響、`~/.claude/projects` 下的 scratch session 資料夾是否刪除;`~/.codex/config.toml` 裡兩條 `/Users/Shared/fw-demo/shop-api` 的信任設定與 `/Users/Shared/fw-demo` 是否清掉(錄影用，備份 `config.toml.bak`)。
