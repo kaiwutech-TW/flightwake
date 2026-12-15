@@ -24,6 +24,7 @@ retire_when: "Codex 的 plugin hook 信任不再含整個 plugin 的內容雜湊
 name: codex-hook-entry-change-silently-untrusted
 type: gotcha
 status: superseded
+superseded_by: codex-project-trust
 tags: [codex, hooks, trust, install]
 discovered: 2026-11-11
 confidence: probable
@@ -179,6 +180,7 @@ paths: ["mods/flightwake/hooks/lib/fleet.ts"]
 name: plugin-test-kit-denies-unanswered-permission-request
 type: gotcha
 status: superseded
+superseded_by: mod-test-kit-limits
 tags: [claude-code, mods, testing, fleet, permission]
 discovered: 2026-10-26
 confidence: confirmed
@@ -274,6 +276,7 @@ paths: ["bin/install.mjs"]
 name: permission-request-has-no-tool-use-id
 type: gotcha
 status: superseded
+superseded_by: fleet-permission-event-quirks
 tags: [mods, claude-code, permission, fleet, hooks]
 discovered: 2026-10-11
 confidence: confirmed
@@ -290,6 +293,7 @@ paths: ["mods/flightwake/hooks/features/fleet.ts", "mods/flightwake/tests/fleet.
 name: render-hook-state-set-refused-and-after-may-drop
 type: gotcha
 status: superseded
+superseded_by: fleet-permission-event-quirks
 tags: [mods, claude-code, ui-render, state, clock]
 discovered: 2026-10-11
 confidence: confirmed
@@ -323,6 +327,7 @@ commands: ["claude plugin validate mods/flightwake"]
 name: plugin-tool-check-cannot-carry-tool-use-id-in-tests
 type: gotcha
 status: superseded
+superseded_by: mod-test-kit-limits
 tags: [mods, claude-code, testing, permission]
 discovered: 2026-10-11
 confidence: confirmed
@@ -339,6 +344,7 @@ paths: ["mods/flightwake/tests/fleet.test.ts", "mods/flightwake/tests/world.ts"]
 name: mod-installed-into-running-session-is-invisible-until-restart
 type: gotcha
 status: superseded
+superseded_by: mod-not-loaded-restart-or-trust
 tags: [mods, claude-code, plugin-loader, install, doctor, session]
 discovered: 2026-10-09
 confidence: confirmed
@@ -390,6 +396,7 @@ paths: ["bin/setup.mjs"]
 name: mod-state-refs-must-be-literal
 type: gotcha
 status: superseded
+superseded_by: mod-loader-static-rules
 tags: [mods, claude-code, plugin-loader, state]
 discovered: 2026-10-05
 confidence: confirmed
@@ -437,6 +444,7 @@ confidence: confirmed
 name: smoke-needs-python311-tomllib
 type: gotcha
 status: superseded
+superseded_by: smoke-needs-python-311
 tags: [test, smoke, python, macos, environment]
 discovered: 2026-10-05
 confidence: confirmed
@@ -468,6 +476,7 @@ paths: ["mods/**", "hooks/*.mjs"]
 name: mod-options-not-read-from-project-settings
 type: gotcha
 status: superseded
+superseded_by: mod-not-loaded-restart-or-trust
 tags: [claude-code, mods, plugin, config, installer]
 discovered: 2026-10-05
 confidence: confirmed
@@ -484,6 +493,7 @@ paths: ["mods/**"]
 name: project-skills-dir-mod-needs-trust
 type: gotcha
 status: superseded
+superseded_by: mod-not-loaded-restart-or-trust
 tags: [claude-code, mods, plugin, trust, headless]
 discovered: 2026-10-05
 confidence: confirmed
@@ -514,6 +524,7 @@ commands: ["bash test/smoke.sh"]
 name: mod-dollar-cannot-cross-import
 type: constraint
 status: superseded
+superseded_by: mod-loader-static-rules
 tags: [claude-code, mods, plugin, hooks]
 discovered: 2026-10-05
 confidence: confirmed
@@ -530,6 +541,7 @@ paths: ["mods/**"]
 name: codex-project-trust-exact-path
 type: gotcha
 status: superseded
+superseded_by: codex-project-trust
 tags: [codex, trust, subagents, config]
 discovered: 2026-09-28
 confidence: confirmed
@@ -545,6 +557,7 @@ confidence: confirmed
 name: codex-agent-toml-unknown-field-drops-role
 type: gotcha
 status: superseded
+superseded_by: codex-custom-agent-limits
 tags: [codex, subagents, toml]
 discovered: 2026-09-28
 confidence: confirmed
@@ -560,6 +573,7 @@ confidence: confirmed
 name: orca-worker-start-writes-codex-trust
 type: gotcha
 status: superseded
+superseded_by: codex-project-trust
 tags: [orca, codex, config, side-effect]
 discovered: 2026-09-28
 confidence: probable
@@ -575,6 +589,7 @@ confidence: probable
 name: codex-custom-agent-sandbox-not-enforced
 type: gotcha
 status: superseded
+superseded_by: codex-custom-agent-limits
 tags: [codex, subagents, sandbox, security]
 discovered: 2026-09-27
 confidence: probable
@@ -590,6 +605,7 @@ confidence: probable
 name: codex-exec-project-hooks-not-loaded
 type: gotcha
 status: superseded
+superseded_by: codex-exec-pitfalls
 tags: [codex, hooks, testing]
 discovered: 2026-09-27
 confidence: probable
@@ -694,6 +710,7 @@ discovered: {{YYYY-MM-DD}}
 name: codex-exec-stdin-hang
 type: trap
 status: superseded
+superseded_by: codex-exec-pitfalls
 tags: [codex, stdin, automation]
 discovered: 2026-09-02
 confidence: confirmed
@@ -709,6 +726,7 @@ confidence: confirmed
 name: mod-test-kit-no-ui-close-no-state-noun
 type: gotcha
 status: superseded
+superseded_by: mod-test-kit-limits
 tags: [claude-code, mod, tests]
 discovered: 2026-10-11
 confidence: confirmed

@@ -2,13 +2,38 @@
 
 export type Confidence = 'confirmed' | 'probable' | 'suspected' | 'unknown'
 
+/** A flow or block value read from frontmatter: scalars stay strings. */
+export type FieldValue = string | FieldValue[] | { [key: string]: FieldValue }
+
+/** Who did something and when (OKF §5.2). `by` is an actor: `<tool>/<model>`, or `<scheme>:<id>` such as `human:<id>`. */
+export type TrapEvent = { by: string; at: string }
+
+export type TrustTier = 'unverified' | 'machine-confirmed' | 'human-reviewed'
+
 export type TrapEntry = {
   name: string
-  status: 'active' | 'superseded' | string
+  /** `stable` reads as active and `deprecated` as superseded; any other word is kept as written and is not current. */
+  status: 'active' | 'superseded' | 'draft' | string
   confidence: Confidence
   type: string
   tags: string[]
   discovered: string
+  /** `superseded_by`: the name of the entry that replaces this one ('' when not given). */
+  supersededBy: string
+  /** `retire_when`: when the entry can be marked superseded ('' when not given). */
+  retireWhen: string
+  /** `generated`: who wrote the current text and when it last really changed (`at` may be ''); null when absent or without `by`. */
+  generated: TrapEvent | null
+  /** `verified`: the re-checks that carry both `by` and `at`, in file order. */
+  verified: TrapEvent[]
+  /** `stale_after` as written ('' when absent). */
+  staleAfter: string
+  /** `sources`: the entries that carry a `resource`, with every key they hold. */
+  sources: Array<{ resource: string; [key: string]: FieldValue }>
+  /** `usage_window` beside `sources`, when it is a mapping. */
+  usageWindow: { [key: string]: FieldValue } | null
+  /** What was written but could not be used: 'generated', 'verified[1]', 'sources[0]'. */
+  ignored: string[]
   paths: string[]
   commands: string[]
   /** The body's bold-labelled lines in order (template: symptom, root cause, fix/workaround, evidence). */
@@ -20,10 +45,18 @@ export type TrapEntry = {
 
 export declare function parseFlatYaml(block: string): Record<string, string>
 export declare function parseInlineList(v: string | undefined): string[]
+export declare function stripComment(v: string | undefined): string
+export declare function parseFlow(text: string | undefined): FieldValue
+export declare function readField(block: string, key: string): FieldValue | undefined
 export declare function contentHash(text: string): string
 export declare function parseTraps(text: string): TrapEntry[]
 export declare const isActive: (e: TrapEntry) => boolean
 export declare const hasMatchers: (e: TrapEntry) => boolean
+
+export declare function parseOkfTime(v: string | undefined): number | null
+export declare function currentVerified(e: TrapEntry): TrapEvent[]
+export declare function trustTier(e: TrapEntry): TrustTier
+export declare function isStale(e: TrapEntry, now: number): boolean
 
 export declare const normGlob: (g: string) => string
 export declare function globRegExp(pattern: string): RegExp

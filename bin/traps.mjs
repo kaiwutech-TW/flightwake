@@ -8,13 +8,15 @@
  *   tripwire; base = fleetBase), so a compaction proposal starts from data. Only Claude Code sessions with the mod record trips.
  * - forget: remove this repo's key from every trip file of ours (`uninstall --purge` runs the same forgetTrips); `fleet
  *   --prune` deletes old trip files through pruneTrips. Both refuse a trip folder inside a repo and never follow links.
+ * - rules: Antigravity rule files generated from the anchored entries. export: TRAPS.md as an OKF v0.3 bundle (see the
+ *   "OKF export" section below, and docs/okf.md).
  * Zero dependencies: Node built-ins only. similar / stats never write.
  */
 import { readdirSync, lstatSync, readFileSync, existsSync, writeFileSync, chmodSync, renameSync, rmSync, mkdirSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fleetBase, fleetDirInRepo, realish, isAbs, FILE_RE } from './fleet.mjs';
-import { parseFlatYaml, parseInlineList, parseTraps, isActive, hasMatchers, normGlob, globRegExp } from '../mods/flightwake/hooks/lib/traps-core.mjs';
+import { parseFlatYaml, parseInlineList, parseTraps, isActive, hasMatchers, normGlob, globRegExp, parseOkfTime, currentVerified, trustTier, isStale } from '../mods/flightwake/hooks/lib/traps-core.mjs';
 
 export const TRAPS_REL = '.flightwake/TRAPS.md';
 const DAY_MS = 86400000;
@@ -22,7 +24,7 @@ const LANGS = ['en', 'zh-TW', 'zh-CN', 'ja'];
 
 // ── TRAPS.md parser and globs: the shared TRAPS core (mods/flightwake/hooks/lib/traps-core.mjs), the same file the mod
 //    imports and the installer copies next to the plain trap-check hook — one parser, not mirrors (A5).
-export { parseFlatYaml, parseInlineList, parseTraps, isActive, hasMatchers };
+export { parseFlatYaml, parseInlineList, parseTraps, isActive, hasMatchers, trustTier, isStale };
 
 // ── Glob overlap: two globs overlap when they are identical after normalizing, or one of them matches the other's
 //    literal prefix (the text before its first `*` / `?`; a glob without wildcards is its own prefix). An empty literal
@@ -522,11 +524,209 @@ function rulesCmd({ o, entries, M, log, cwd }) {
   return 0;
 }
 
+// ── OKF export (`traps export --okf=<dir>`) ───────────────────────────────────────────────────────────────────────────
+// TRAPS.md written out as an Open Knowledge Format v0.3 bundle (github.com/open-knowledge-format/open-knowledge-format,
+// SPEC.md), so OKF readers — their okf-consume skill, a catalog, a search index — can use a repo's traps. One way only:
+// TRAPS.md stays the source and the bundle is regenerated whole (DECISIONS 2026-09-05, 2026-12-13).
+//   <dir>/index.md          bundle root: okf_version "0.3", title, description; the entries listed by status
+//   <dir>/traps/<name>.md   one concept per entry: type Trap, title, description, tags, status, superseded_by, body
+// What maps: status active → stable, superseded → deprecated; superseded_by: <name> → the path of that concept;
+// [[name]] in a body → a Markdown link when <name> is an entry (OKF does not count wikilinks as links, §6.1).
+// `draft` stays `draft`, and a status nobody defined goes out as written (a reader then counts it as not current, §5.4).
+// The OKF 0.2 families go out as the entry wrote them: `generated`, `verified`, `stale_after`, `sources` (+ `usage_window`).
+// A source's `resource` that is a file or commit in the repo is outside the bundle, so it goes out as a descriptor
+// ("<repo> repository: <path>", §5.1) instead of a path that would resolve nowhere.
+// What does not map travels under x-flightwake-* (§4.1: readers keep unknown keys): confidence, type, discovered, paths,
+// commands, retire-when. Nothing is invented: an entry without `verified` gets none (an exporter cannot attest for
+// anyone — the concept reads as unverified), and no time is ever added, so the same TRAPS.md always gives the same bytes.
+// The frontmatter of an index.md we wrote earlier is kept as it is (§8.1: a producer that regenerates index.md MUST
+// keep it), apart from `okf_version` — a `license` or a title added by hand survives.
+// Only files carrying OKF_MARK are ever replaced or removed; a folder that holds anything else is refused.
+export const OKF_VERSION = '0.3';
+export const OKF_MARK = 'x-flightwake-source:';
+const OKF_DESC_MAX = 200;
+const yamlStr = (s) => JSON.stringify(String(s));
+const yamlList = (xs) => `[${xs.map(yamlStr).join(', ')}]`;
+const okfKey = (k) => (/^[A-Za-z_][\w-]*$/.test(k) ? k : yamlStr(k));
+/** A parsed value back as a one-line YAML flow value: strings quoted, a whole-number `usage_count` left bare. */
+const okfValue = (v, key = '') => {
+  if (Array.isArray(v)) return `[${v.map((x) => okfValue(x)).join(', ')}]`;
+  if (typeof v === 'object' && v !== null) {
+    const kv = Object.entries(v).map(([k, x]) => `${okfKey(k)}: ${okfValue(x, k)}`);
+    return kv.length ? `{ ${kv.join(', ')} }` : '{}';
+  }
+  return key === 'usage_count' && /^\d+$/.test(String(v)) ? String(v) : yamlStr(v);
+};
+const OKF_STATUS = { active: 'stable', superseded: 'deprecated', draft: 'draft' };
+/** A URL stays; text with a space is already a descriptor; anything else is a file or commit in the repo, outside the bundle. */
+const okfResource = (repo, r) => (/\s/.test(r) || /^[A-Za-z][A-Za-z0-9+.-]+:/.test(r) ? r : `${repo} repository: ${r}`);
+const okfDescription = (e) => {
+  const line = e.labelled[1] ?? e.labelled[0] ?? e.body.split(/\r?\n/).find((l) => l.trim()) ?? '';
+  const s = line.replace(/^\*\*[^*]+\*\*\s*[::]?\s*/, '').replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\[\^[^\]\s]+\]/g, '').replace(/\s+/g, ' ').trim();
+  return s.length > OKF_DESC_MAX ? `${s.slice(0, OKF_DESC_MAX)}…` : s;
+};
+const OKF_T = {
+  title: (repo) => ({ en: `${repo} — traps (flightwake)`, 'zh-TW': `${repo} — 坑(flightwake)` }),
+  description: (repo) => ({
+    en: `Non-obvious traps recorded while working on ${repo}: symptom, root cause and workaround for each. Read it before changing the files or running the commands an entry names.`,
+    'zh-TW': `在 ${repo} 工作時記下的、不顯而易見的坑:每條有症狀、根因與繞法。動到條目點名的檔案或指令之前先讀。`,
+  }),
+  active: { en: 'Active traps', 'zh-TW': '現行的坑' },
+  superseded: { en: 'Superseded (history only)', 'zh-TW': '已被取代(只是歷史)' },
+  other: { en: 'Not current (status not recognized)', 'zh-TW': '非現行(status 不認得)' },
+  about: { en: 'About this bundle', 'zh-TW': '關於這個 bundle' },
+  aboutLines: {
+    en: [
+      'Generated from `.flightwake/TRAPS.md` by `npx flightwake traps export`. Do not edit the concept files: edit TRAPS.md and export again. The frontmatter of this `index.md` is kept on the next export, so a `license` or a better title can be added here.',
+      '`generated`, `verified`, `stale_after` and `sources` appear only where TRAPS.md records them: the exporter adds none and cannot attest for anyone. A concept without `verified` reads as *unverified* — nobody recorded a re-check, which says nothing about whether it is true. A source written as `<repo> repository: <path>` is a file or commit in the source repository, outside this bundle.',
+      '`x-flightwake-confidence` answers a different question from the trust tier. The tier says who re-checked the text; confidence rates the root cause: `confirmed` (a controlled experiment or a primary source), `probable` (several consistent observations), `suspected` (one observation), `unknown` (not rated).',
+      'The bar is asymmetric: `probable` is enough to argue that something breaks; only `confirmed` may be used to argue that something is safe.',
+      '`status: deprecated` is a superseded entry, kept as history; follow `superseded_by` where it is set. `x-flightwake-paths` and `x-flightwake-commands` name the files and commands an entry is about.',
+    ],
+    'zh-TW': [
+      '由 `npx flightwake traps export` 從 `.flightwake/TRAPS.md` 產生。不要改 concept 檔:改 TRAPS.md 再重新輸出。這個 `index.md` 的 frontmatter 在下次輸出時會保留,所以可以在這裡加 `license` 或改標題。',
+      '`generated`、`verified`、`stale_after`、`sources` 只在 TRAPS.md 有寫的條目上出現:輸出程式不會自己加,也不能替任何人背書。沒有 `verified` 的 concept 讀成 *unverified*——意思是沒有人記下重新查證,不代表內容不對。寫成 `<repo> repository: <路徑>` 的來源,是原 repo 裡的檔案或 commit,不在這個 bundle 裡。',
+      '`x-flightwake-confidence` 和 trust tier 問的是不同的事。tier 說的是誰重新查證過這段文字;confidence 評的是根因:`confirmed`(對照實驗或可指認的一手來源)、`probable`(多次觀察一致)、`suspected`(單次觀察)、`unknown`(未評)。',
+      '門檻不對稱:要論證「會壞」,`probable` 就夠;要論證「這樣做安全」,只能用 `confirmed`。',
+      '`status: deprecated` 是已被取代的條目,只留作歷史;有 `superseded_by` 就看它指的那條。`x-flightwake-paths` 與 `x-flightwake-commands` 是條目所指的檔案與指令。',
+    ],
+  },
+};
+
+/** The bundle as a Map of bundle-relative path → text. Pure: the same entries, repo name and language give the same text. */
+export function planOkfExport(entries, { repo, M, indexFm = null }) {
+  const slugOf = new Map();
+  const taken = new Set();
+  for (const e of entries) {
+    const slug = ruleSlug(e.name);
+    if (!slug || taken.has(slug) || slugOf.has(e.name)) continue; // a second entry with the same name or slug is left out
+    taken.add(slug);
+    slugOf.set(e.name, slug);
+  }
+  const listed = entries.filter((e, i) => slugOf.has(e.name) && entries.findIndex((x) => x.name === e.name) === i);
+  const files = new Map();
+  for (const e of listed) {
+    const target = e.status === 'superseded' && e.supersededBy && e.supersededBy !== e.name ? slugOf.get(e.supersededBy) : undefined;
+    const fm = [
+      'type: Trap',
+      `title: ${yamlStr(e.name)}`,
+      `description: ${yamlStr(okfDescription(e))}`,
+      ...(e.tags.length ? [`tags: ${yamlList(e.tags)}`] : []),
+      `status: ${OKF_STATUS[e.status] ?? yamlStr(e.status)}`,
+      ...(target ? [`superseded_by: /traps/${target}.md`] : []),
+      ...(e.generated ? [`generated: ${okfValue(e.generated.at ? e.generated : { by: e.generated.by })}`] : []),
+      ...(e.verified.length ? ['verified:', ...e.verified.map((v) => `  - ${okfValue(v)}`)] : []),
+      ...(e.staleAfter ? [`stale_after: ${yamlStr(e.staleAfter)}`] : []),
+      ...(e.sources.length ? ['sources:', ...e.sources.map((x) => `  - ${okfValue({ ...x, resource: okfResource(repo, x.resource) })}`)] : []),
+      ...(e.sources.length && e.usageWindow ? [`usage_window: ${okfValue(e.usageWindow)}`] : []),
+      `${OKF_MARK} ${yamlStr(`${TRAPS_REL}#${e.name}`)}`,
+      `x-flightwake-confidence: ${e.confidence}`,
+      ...(e.type ? [`x-flightwake-type: ${yamlStr(e.type)}`] : []),
+      ...(e.discovered ? [`x-flightwake-discovered: ${yamlStr(e.discovered)}`] : []),
+      ...(e.paths.length ? [`x-flightwake-paths: ${yamlList(e.paths)}`] : []),
+      ...(e.commands.length ? [`x-flightwake-commands: ${yamlList(e.commands)}`] : []),
+      ...(e.retireWhen ? [`x-flightwake-retire-when: ${yamlStr(e.retireWhen)}`] : []),
+    ];
+    const body = e.body.replace(/\[\[([^\]\n]+)\]\]/g, (all, n) => (slugOf.has(n.trim()) ? `[${n.trim()}](${slugOf.get(n.trim())}.md)` : all));
+    files.set(`traps/${slugOf.get(e.name)}.md`, `---\n${fm.join('\n')}\n---\n\n${body}\n`);
+  }
+  const item = (e) => `* [${e.name}](traps/${slugOf.get(e.name)}.md) - ${okfDescription(e)}`;
+  const section = (title, es) => (es.length ? [`# ${title}`, '', ...es.map(item), ''] : []);
+  // an index.md of ours that is already there keeps its frontmatter (§8.1); only okf_version follows this exporter
+  let fm = [`okf_version: "${OKF_VERSION}"`, `title: ${yamlStr(M(OKF_T.title(repo)))}`, `description: ${yamlStr(M(OKF_T.description(repo)))}`, `${OKF_MARK} ${yamlStr(TRAPS_REL)}`];
+  if (typeof indexFm === 'string' && indexFm.trim()) {
+    fm = indexFm.split(/\r?\n/).map((l) => (l.startsWith('okf_version:') ? fm[0] : l));
+    if (!fm.some((l) => l.startsWith('okf_version:'))) fm.unshift(`okf_version: "${OKF_VERSION}"`);
+    if (!fm.some((l) => l.startsWith(OKF_MARK))) fm.push(`${OKF_MARK} ${yamlStr(TRAPS_REL)}`);
+  }
+  files.set('index.md', [
+    '---',
+    ...fm,
+    '---',
+    '',
+    ...section(M(OKF_T.active), listed.filter(isActive)),
+    ...section(M(OKF_T.superseded), listed.filter((e) => e.status === 'superseded')),
+    ...section(M(OKF_T.other), listed.filter((e) => !isActive(e) && e.status !== 'superseded')),
+    `# ${M(OKF_T.about)}`,
+    '',
+    ...M(OKF_T.aboutLines).map((l) => `* ${l}`),
+    '',
+  ].join('\n'));
+  return files;
+}
+
+/**
+ * What exporting to `dir` would do: { refuse } ('link' — the folder or its traps/ is a symbolic link; 'not-ours' — it
+ * holds something that is not a bundle of ours), or the files to write and the stale generated concepts to remove.
+ * Names starting with `.` (.DS_Store, .git) are not part of a bundle (OKF §3.2): never counted, never touched.
+ */
+export function planOkfWrite(dir, files) {
+  const isOurs = (p) => { try { const st = lstatSync(p); return st.isFile() && !st.isSymbolicLink() && readFileSync(p, 'utf8').includes(OKF_MARK); } catch { return false; } };
+  const sub = join(dir, 'traps');
+  let names = [];
+  let subNames = [];
+  try {
+    if (lstatSync(dir).isSymbolicLink()) return { refuse: 'link' };
+    if (!lstatSync(dir).isDirectory()) return { refuse: 'not-ours' };
+    names = readdirSync(dir).filter((n) => !n.startsWith('.'));
+  } catch {}
+  try {
+    if (lstatSync(sub).isSymbolicLink()) return { refuse: 'link' };
+    if (!lstatSync(sub).isDirectory()) return { refuse: 'not-ours' };
+    subNames = readdirSync(sub).filter((n) => !n.startsWith('.'));
+  } catch {}
+  if (names.some((n) => n !== 'index.md' && n !== 'traps') || (names.includes('index.md') && !isOurs(join(dir, 'index.md')))) return { refuse: 'not-ours' };
+  if (subNames.some((n) => !isOurs(join(sub, n)))) return { refuse: 'not-ours' };
+  const write = [];
+  let unchanged = 0;
+  for (const [rel, text] of files) {
+    let cur = null;
+    try { cur = readFileSync(join(dir, ...rel.split('/')), 'utf8'); } catch {}
+    if (cur === text) unchanged++; else write.push({ rel, text });
+  }
+  const remove = subNames.filter((n) => !files.has(`traps/${n}`)).map((n) => `traps/${n}`);
+  return { write, remove, unchanged };
+}
+
+/** The frontmatter of an index.md we wrote into `dir` earlier (a plain file carrying OKF_MARK), or null. Follows no link. */
+export function okfIndexFrontmatter(dir) {
+  try {
+    const p = join(dir, 'index.md');
+    if (lstatSync(dir).isSymbolicLink() || !lstatSync(p).isFile()) return null;
+    const text = readFileSync(p, 'utf8');
+    const m = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(text);
+    return m && text.includes(OKF_MARK) ? m[1] : null;
+  } catch { return null; }
+}
+
+function exportCmd({ o, entries, M, log, cwd }) {
+  if (!o.okf) { log(M(T.exportNeedDir)); return 1; }
+  const dir = isAbs(o.okf) ? o.okf : join(cwd, o.okf);
+  const files = planOkfExport(entries, { repo: basename(cwd), M, indexFm: okfIndexFrontmatter(dir) });
+  const plan = planOkfWrite(dir, files);
+  if (plan.refuse) { log(M(T.exportRefused(o.okf, plan.refuse))); return 1; }
+  let failed = 0;
+  for (const w of plan.write) {
+    if (o.dry) { log(M(T.rulesWould('write', w.rel))); continue; }
+    try {
+      const p = join(dir, ...w.rel.split('/'));
+      mkdirSync(dirname(p), { recursive: true });
+      writeFileSync(p, w.text);
+    } catch { failed++; log(M(T.rulesFailed(w.rel))); }
+  }
+  for (const rel of plan.remove) {
+    if (o.dry) { log(M(T.rulesWould('remove', rel))); continue; }
+    try { rmSync(join(dir, ...rel.split('/'))); } catch { failed++; log(M(T.rulesFailed(rel))); }
+  }
+  log(M(T.exportDone(files.size - 1, o.okf, plan.write.length, plan.remove.length, plan.unchanged, o.dry)));
+  return failed ? 1 : 0;
+}
+
 // ── strings ──
 const T = {
   usage: {
-    en: "usage: npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n         <symptom + root cause>\n       EOF\n       (the text comes from stdin when --text= is not given; single quotes / a quoted heredoc keep the shell from running backticks and $(…) in it)\n       npx flightwake traps stats [--json] [--days=N]\n       npx flightwake traps forget [--dry-run]   remove this repo's entries from <base>/trips (other repos' entries kept)\n       npx flightwake traps rules [--dry-run]    write .agents/rules/flightwake-trap-*.md for Antigravity from the entries with paths\n  Run at the repo root; similar / stats read .flightwake/TRAPS.md and write nothing.",
-    'zh-TW': "用法:npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n        <症狀 + 根因>\n      EOF\n      (沒給 --text= 時從 stdin 讀內文;單引號 / 加引號的 heredoc 讓 shell 不會執行內文裡的反引號與 $(…))\n      npx flightwake traps stats [--json] [--days=N]\n      npx flightwake traps forget [--dry-run]   從 <base>/trips 移除本 repo 的紀錄(其他 repo 的不動)\n      npx flightwake traps rules [--dry-run]    由有 paths 的條目產生 Antigravity 的 .agents/rules/flightwake-trap-*.md\n  在 repo 根目錄執行;similar / stats 讀 .flightwake/TRAPS.md,什麼都不寫。",
+    en: "usage: npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n         <symptom + root cause>\n       EOF\n       (the text comes from stdin when --text= is not given; single quotes / a quoted heredoc keep the shell from running backticks and $(…) in it)\n       npx flightwake traps stats [--json] [--days=N]\n       npx flightwake traps forget [--dry-run]   remove this repo's entries from <base>/trips (other repos' entries kept)\n       npx flightwake traps rules [--dry-run]    write .agents/rules/flightwake-trap-*.md for Antigravity from the entries with paths\n       npx flightwake traps export --okf=<dir> [--dry-run]   write TRAPS.md as an OKF v0.3 bundle (experimental): <dir>/index.md and <dir>/traps/*.md\n  Run at the repo root; similar / stats read .flightwake/TRAPS.md and write nothing.",
+    'zh-TW': "用法:npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n        <症狀 + 根因>\n      EOF\n      (沒給 --text= 時從 stdin 讀內文;單引號 / 加引號的 heredoc 讓 shell 不會執行內文裡的反引號與 $(…))\n      npx flightwake traps stats [--json] [--days=N]\n      npx flightwake traps forget [--dry-run]   從 <base>/trips 移除本 repo 的紀錄(其他 repo 的不動)\n      npx flightwake traps rules [--dry-run]    由有 paths 的條目產生 Antigravity 的 .agents/rules/flightwake-trap-*.md\n      npx flightwake traps export --okf=<資料夾> [--dry-run]   把 TRAPS.md 輸出成 OKF v0.3 bundle(實驗性):<資料夾>/index.md 與 <資料夾>/traps/*.md\n  在 repo 根目錄執行;similar / stats 讀 .flightwake/TRAPS.md,什麼都不寫。",
     'zh-CN': "用法:npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n        <症状 + 根因>\n      EOF\n      (没给 --text= 时从 stdin 读正文;单引号 / 加引号的 heredoc 让 shell 不会执行正文里的反引号与 $(…))\n      npx flightwake traps stats [--json] [--days=N]\n      npx flightwake traps forget [--dry-run]   从 <base>/trips 移除本 repo 的记录(其他 repo 的不动)\n  在 repo 根目录执行;similar / stats 读 .flightwake/TRAPS.md,什么都不写。",
     ja: "使い方:npx flightwake traps similar --name='<slug>' [--tags='a,b'] [--paths='g1,g2'] [--commands='git push,npm publish'] [--json] <<'EOF'\n          <症状 + 根本原因>\n        EOF\n        (--text= がなければ本文は stdin から読む。シングルクォートと引用符付き heredoc なら、本文中のバッククォートや $(…) をシェルが実行しない)\n        npx flightwake traps stats [--json] [--days=N]\n        npx flightwake traps forget [--dry-run]   <base>/trips からこの repo の記録を削除(他の repo の記録はそのまま)\n  repo のルートで実行。similar / stats は .flightwake/TRAPS.md を読むだけで何も書かない。",
   },
@@ -541,6 +741,18 @@ const T = {
   }),
   rulesFailed: (rel) => ({ en: `  ⚠️  could not write or remove ${rel} — skipped`, 'zh-TW': `  ⚠️  ${rel} 寫不進去或刪不掉 — 略過`, 'zh-CN': `  ⚠️  ${rel} 写不进去或删不掉 — 略过`, ja: `  ⚠️  ${rel} を書き込み/削除できない — スキップ` }),
   rulesLink: (rel) => ({ en: `⚠️  traps rules: ${rel} is a symbolic link — never followed; nothing written`, 'zh-TW': `⚠️  traps rules:${rel} 是符號連結——不跟隨,什麼都不寫`, 'zh-CN': `⚠️  traps rules:${rel} 是符号链接——不跟随,什么都不写`, ja: `⚠️  traps rules:${rel} はシンボリックリンク——辿らず、何も書かない` }),
+  exportNeedDir: {
+    en: '⚠️  traps export: --okf=<dir> is required (the folder to write the OKF bundle into; a new or empty one, or an earlier export)',
+    'zh-TW': '⚠️  traps export:必須給 --okf=<資料夾>(要寫入 OKF bundle 的資料夾;新的、空的,或上次輸出的那個)',
+  },
+  exportRefused: (dir, why) => ({
+    en: `⚠️  traps export: ${dir} ${why === 'link' ? 'is (or holds) a symbolic link — never followed' : 'holds files that are not an earlier export of ours'}; nothing written. Give a new or empty folder.`,
+    'zh-TW': `⚠️  traps export:${dir} ${why === 'link' ? '是(或含有)符號連結——不跟隨' : '裡面有不是我們上次輸出的檔案'};什麼都沒寫。請給新的或空的資料夾。`,
+  }),
+  exportDone: (n, dir, w, r, same, dry) => ({
+    en: `traps export: ${n} entr${n === 1 ? 'y' : 'ies'} → ${dir} (OKF v${OKF_VERSION}: index.md + traps/*.md); ${dry ? 'would write' : 'wrote'} ${w}, ${dry ? 'would remove' : 'removed'} ${r}, ${same} already up to date`,
+    'zh-TW': `traps export:${n} 條 → ${dir}(OKF v${OKF_VERSION}:index.md 與 traps/*.md);${dry ? '將寫' : '寫入'} ${w}、${dry ? '將刪' : '刪除'} ${r}、${same} 個已是最新`,
+  }),
   badFlag: (f, sub) => ({
     en: `⚠️  traps ${sub}: flag not recognized: ${f}`,
     'zh-TW': `⚠️  traps ${sub}:不認得的旗標 ${f}`,
@@ -587,8 +799,8 @@ const T = {
     words: { en: 'words', 'zh-TW': '字詞', 'zh-CN': '字词', ja: '語' },
   },
   choose: {
-    en: 'Before writing, choose one (fw-trap):\n  (a) update the existing entry in place — same root cause: more evidence, a confidence upgrade, wider paths/commands\n  (b) supersede it — the root cause changed: set the old entry\'s status: superseded and point its body at the new [[name]]\n  (c) record a new entry anyway — a different root cause: write one line saying why it is not the same as the candidates above',
-    'zh-TW': '寫入前先選一個(fw-trap):\n  (a) 就地更新既有條目——同一個根因:補佐證、升級把握度、補 paths/commands\n  (b) supersede——根因換了:舊條目 status 改 superseded,內文指向新的 [[名稱]]\n  (c) 仍另立新條目——根因不同:用一行寫出為什麼跟上面的候選不是同一件事',
+    en: 'Before writing, choose one (fw-trap):\n  (a) update the existing entry in place — same root cause: more evidence, a confidence upgrade, wider paths/commands\n  (b) supersede it — the root cause changed: set the old entry\'s status: superseded, add superseded_by: <new name> and point its body at the new [[name]]\n  (c) record a new entry anyway — a different root cause: write one line saying why it is not the same as the candidates above',
+    'zh-TW': '寫入前先選一個(fw-trap):\n  (a) 就地更新既有條目——同一個根因:補佐證、升級把握度、補 paths/commands\n  (b) supersede——根因換了:舊條目 status 改 superseded、加 superseded_by: <新名稱>,內文指向新的 [[名稱]]\n  (c) 仍另立新條目——根因不同:用一行寫出為什麼跟上面的候選不是同一件事',
     'zh-CN': '写入前先选一个(fw-trap):\n  (a) 就地更新既有条目——同一个根因:补佐证、升级把握度、补 paths/commands\n  (b) supersede——根因换了:旧条目 status 改 superseded,正文指向新的 [[名称]]\n  (c) 仍另立新条目——根因不同:用一行写出为什么跟上面的候选不是同一件事',
     ja: '書く前にどれか 1 つを選ぶ(fw-trap):\n  (a) 既存項目をその場で更新——根本原因が同じ:根拠の追加、確度の引き上げ、paths/commands の追加\n  (b) supersede——根本原因が変わった:古い項目の status を superseded にし、本文で新しい [[名前]] を指す\n  (c) それでも新しい項目を記録——根本原因が違う:上の候補と同じでない理由を 1 行で書く',
   },
@@ -638,6 +850,34 @@ const T = {
   deadAnchor: (name, paths) => ({
     en: `  ⚠️  ${name}: ${paths} — matches no file git tracks here (moved, renamed or deleted?). Re-check the entry: fix the anchor, or supersede it.`,
     'zh-TW': `  ⚠️  ${name}:${paths} — 對不到這裡任何受 git 追蹤的檔案(搬走、改名或刪了?)。重新檢查這條:修正錨點,或標 superseded。`,
+  }),
+  brokenPointer: (name, to, reason) => ({
+    en: `  ⚠️  ${name}: superseded_by: ${to} — ${{ missing: 'no entry in this file has that name', loop: 'following it leads back to the same entry', active: 'but the entry is still active (the field only means something once status is superseded)' }[reason]}. Fix the name or the status, or drop the field.`,
+    'zh-TW': `  ⚠️  ${name}:superseded_by: ${to} — ${{ missing: '這個檔裡沒有叫這個名稱的條目', loop: '順著它走會繞回同一條', active: '但這條還是 active(這個欄位只在 status 是 superseded 時有意義)' }[reason]}。修正名稱或 status,或拿掉這個欄位。`,
+  }),
+  trustSummary: (c) => ({
+    en: `Re-checks (verified events at or after the entry's last change): ${c.humanReviewed} human-reviewed · ${c.machineConfirmed} machine-confirmed · ${c.unverified} unverified${c.stale ? ` · ${c.stale} stale` : ''}`,
+    'zh-TW': `重新查證(只算條目上次改動之後的 verified):${c.humanReviewed} 條人查過 · ${c.machineConfirmed} 條機器查過 · ${c.unverified} 條沒查過${c.stale ? ` · ${c.stale} 條過期待查` : ''}`,
+  }),
+  staleEntry: (name, at) => ({
+    en: `  ⚠️  ${name}: stale since ${at} — due for a re-check (stale does not mean false). Check that it still holds, add a verified event, then move or remove stale_after.`,
+    'zh-TW': `  ⚠️  ${name}:${at} 起過期待查(過期不代表內容錯了)。確認它還成立,加一筆 verified,再把 stale_after 往後移或拿掉。`,
+  }),
+  fieldNote: (n) => ({
+    en: {
+      'unknown-status': `  ⚠️  ${n.name}: status: ${n.value} — not a status this reads (active, superseded; OKF's stable, deprecated, draft). The entry counts as not current and never hints. Fix the status.`,
+      incomplete: `  ⚠️  ${n.name}: ${n.field} is incomplete and was ignored (generated needs by; a verified event needs by and at; a source needs resource).`,
+      actor: `  ⚠️  ${n.name}: ${n.field}: ${n.value} — not an actor. Write <tool>/<model> for an agent (claude-code/opus-5.5) or <scheme>:<id> (human:<id>), with no spaces.`,
+      time: `  ⚠️  ${n.name}: ${n.field}: ${n.value} — not a time this reads. Write YYYY-MM-DD, or a full date-time with an offset (2026-12-15T09:00:00Z).${n.field === 'stale_after' ? ' Until then the entry counts as stale.' : n.field.startsWith('verified') ? ' Until then the event does not count.' : ''}`,
+      'before-change': `  · ${n.name}: every verified event is older than generated.at (${n.value}) — the text changed after the last re-check, so the entry reads as unverified until someone checks it again.`,
+    }[n.problem],
+    'zh-TW': {
+      'unknown-status': `  ⚠️  ${n.name}:status: ${n.value} — 不是認得的 status(active、superseded;OKF 的 stable、deprecated、draft)。這條算非現行,不會被提示。請修正 status。`,
+      incomplete: `  ⚠️  ${n.name}:${n.field} 寫得不完整,已略過(generated 要有 by;verified 的每一筆要有 by 與 at;sources 的每一筆要有 resource)。`,
+      actor: `  ⚠️  ${n.name}:${n.field}: ${n.value} — 不是 actor 的寫法。agent 寫 <工具>/<模型>(claude-code/opus-5.5),其他寫 <類別>:<代號>(human:<代號>),不含空白。`,
+      time: `  ⚠️  ${n.name}:${n.field}: ${n.value} — 讀不懂的時間。請寫 YYYY-MM-DD,或含時區的完整時間(2026-12-15T09:00:00Z)。${n.field === 'stale_after' ? '改好之前這條算過期待查。' : n.field.startsWith('verified') ? '改好之前這一筆不算數。' : ''}`,
+      'before-change': `  · ${n.name}:每一筆 verified 都比 generated.at(${n.value})早——內容在上次查證之後改過,所以在有人再查一次之前算沒查過。`,
+    }[n.problem],
   }),
   noteUnanchored: {
     en: '  · An unanchored entry (no paths / commands) can never trip by design — it is not counted as unused; add an anchor if it belongs to a place.',
@@ -720,7 +960,7 @@ const T = {
 };
 
 function parseArgs(args) {
-  const o = { sub: null, json: false, lang: null, name: null, tags: [], paths: [], commands: [], text: null, days: null, dry: false, bad: null, badDays: null };
+  const o = { sub: null, json: false, lang: null, name: null, tags: [], paths: [], commands: [], text: null, days: null, dry: false, okf: null, bad: null, badDays: null };
   const pos = [];
   const list = (v) => v.split(',').map((s) => s.trim()).filter(Boolean);
   for (const a of args) {
@@ -733,6 +973,7 @@ function parseArgs(args) {
     else if (a.startsWith('--paths=')) o.paths = list(a.slice(8));
     else if (a.startsWith('--commands=')) o.commands = list(a.slice(11));
     else if (a.startsWith('--text=')) o.text = a.slice(7);
+    else if (a.startsWith('--okf=')) o.okf = a.slice(6).trim();
     else if (a.startsWith('--days=')) { const v = a.slice(7); if (/^\d+$/.test(v) && Number(v) >= 1) o.days = Number(v); else o.badDays = v; }
     else if (o.bad === null) o.bad = a;
   }
@@ -747,6 +988,7 @@ const FLAGS = {
   stats: ['--json', '--lang=', '--days='],
   forget: ['--lang=', '--dry-run'],
   rules: ['--lang=', '--dry-run'],
+  export: ['--lang=', '--okf=', '--dry-run'],
 };
 
 /**
@@ -832,6 +1074,7 @@ export async function runTraps({ args = [], lang = 'en', cwd = process.cwd(), en
   const entries = parseTraps(text);
   if (o.sub === 'stats') return stats({ o, entries, M, log, cwd, env, now });
   if (o.sub === 'rules') return rulesCmd({ o, entries, M, log, cwd });
+  if (o.sub === 'export') return exportCmd({ o, entries, M, log, cwd });
   if (o.text === null) {
     const got = await readStdinText({ stdin });
     if (got === null && stdin && !stdin.isTTY) process.stderr.write(`${M(T.stdinWait)}\n`);
@@ -848,6 +1091,7 @@ function similar({ o, entries, M, log }) {
       version: 1, file: TRAPS_REL, threshold: SIMILAR_THRESHOLD, checked: entries.length, query: q,
       candidates: cands.map((c) => ({
         name: c.entry.name, status: c.entry.status, confidence: c.entry.confidence, score: c.score, sameName: c.sameName, reasons: c.reasons,
+        supersededBy: c.entry.supersededBy || null,
       })),
     }));
     return 0;
@@ -856,7 +1100,7 @@ function similar({ o, entries, M, log }) {
   log(M(T.simHead(cands.length, o.name, SIMILAR_THRESHOLD, entries.length)));
   for (const c of cands) {
     const e = c.entry;
-    const st = isActive(e) ? `${e.status} · ${e.confidence}` : M(T.superseded);
+    const st = isActive(e) ? `${e.status} · ${e.confidence}` : `${M(T.superseded)}${e.supersededBy ? ` → ${e.supersededBy}` : ''}`;
     log(`  ${c.score.toFixed(2)}  ${e.name}  [${st}]`);
     const why = [];
     if (c.sameName) why.push(`⚠️  ${M(T.sameName)}`);
@@ -890,8 +1134,61 @@ export function deadAnchors(entries, cwd) {
   return out;
 }
 
+/**
+ * `superseded_by` pointers that lead nowhere: the name is not an entry in this file ('missing'), following the pointers
+ * comes back to the same entry ('loop'), or the entry carrying the field is still active ('active'). A chain
+ * (a → b → c) is fine, and so is a superseded entry without the field — its replacement may be a record, or nothing.
+ */
+export function brokenSupersededBy(entries) {
+  const byName = new Map(entries.map((e) => [e.name, e]));
+  const out = [];
+  for (const e of entries) {
+    if (!e.supersededBy) continue;
+    let reason = null;
+    if (isActive(e)) reason = 'active';
+    else if (!byName.has(e.supersededBy)) reason = 'missing';
+    else {
+      const seen = new Set([e.name]);
+      for (let cur = byName.get(e.supersededBy); cur; cur = cur.supersededBy ? byName.get(cur.supersededBy) : undefined) {
+        if (seen.has(cur.name)) { reason = 'loop'; break; }
+        seen.add(cur.name);
+      }
+    }
+    if (reason) out.push({ name: e.name, supersededBy: e.supersededBy, reason });
+  }
+  return out;
+}
+
+const ACTOR_RE = /^(?:[^\s/:]+\/\S+|[A-Za-z][A-Za-z0-9+.-]*:\S+)$/;
+const KNOWN_STATUS = ['active', 'superseded', 'draft'];
+/**
+ * What is off in the status and in the provenance / trust / freshness fields (OKF §5, §7), over every entry:
+ * [{ name, field, problem, value }]. problem: 'unknown-status' (not current, never hints), 'incomplete' (the item was
+ * ignored: no `by`, `at` or `resource`), 'actor' (not `<tool>/<model>` or `<scheme>:<id>`), 'time' (not a date or a
+ * date-time with an offset: a `verified` event then never counts and a `stale_after` is never fresh), 'before-change'
+ * (every re-check is older than `generated.at`, so the entry reads as unverified — a fact to know, not a mistake).
+ */
+export function fieldNotes(entries) {
+  const out = [];
+  for (const e of entries) {
+    const add = (field, problem, value = '') => out.push({ name: e.name, field, problem, value });
+    const actor = (field, v) => { if (typeof v === 'string' && v && !ACTOR_RE.test(v)) add(field, 'actor', v); };
+    const time = (field, v) => { if (typeof v === 'string' && v && parseOkfTime(v) === null) add(field, 'time', v); };
+    if (!KNOWN_STATUS.includes(e.status)) add('status', 'unknown-status', e.status);
+    for (const f of e.ignored) add(f, 'incomplete');
+    if (e.generated) { actor('generated.by', e.generated.by); time('generated.at', e.generated.at); }
+    e.verified.forEach((v, i) => { actor(`verified[${i}].by`, v.by); time(`verified[${i}].at`, v.at); });
+    e.sources.forEach((x, i) => { actor(`sources[${i}].author`, x.author); time(`sources[${i}].last_modified`, x.last_modified); });
+    time('stale_after', e.staleAfter);
+    if (e.generated && e.verified.some((v) => parseOkfTime(v.at) !== null) && !currentVerified(e).length) add('verified', 'before-change', e.generated.at);
+  }
+  return out;
+}
+
 function stats({ o, entries, M, log, cwd, env, now }) {
   const active = entries.filter(isActive);
+  const broken = brokenSupersededBy(entries);
+  const notes = fieldNotes(entries);
   const dir = tripsDir(env);
   // Trips from the mod (Claude Code) and hint records from the trap check hook (Claude Code and Codex), merged per
   // session: the mod's trip file and the hook's record of the same Claude Code session count as one session
@@ -929,18 +1226,24 @@ function stats({ o, entries, M, log, cwd, env, now }) {
       paths: e.paths.length, commands: e.commands.length,
       sessions: tripData ? (p?.sessions ?? 0) : null, lastTrip: p?.last ?? null,
       deadPaths: dead ? (dead.get(e.name) ?? []) : null,
+      trust: trustTier(e), verified: e.verified.length, generatedBy: e.generated?.by ?? null,
+      staleAfter: e.staleAfter || null, stale: isStale(e, now),
     };
   });
+  const tier = (t) => rows.filter((r) => r.trust === t).length;
   const anchored = rows.filter((r) => r.anchored).length;
   const counts = {
     active: rows.length, anchored, unanchored: rows.length - anchored,
     anchoredNeverTripped: tripData ? rows.filter((r) => r.anchored && !r.sessions).length : null,
     deadAnchors: dead ? rows.filter((r) => r.deadPaths.length).length : null,
+    brokenSupersededBy: broken.length,
+    humanReviewed: tier('human-reviewed'), machineConfirmed: tier('machine-confirmed'), unverified: tier('unverified'),
+    stale: rows.filter((r) => r.stale).length, fieldNotes: notes.length,
   };
   if (o.json) {
     log(JSON.stringify({
       version: 1, file: TRAPS_REL, repo: cwd, dir, tripData, days: o.days, sessions: contributing.size, sessionFiles: files.length,
-      range: from && to ? { from, to } : null, counts, entries: rows,
+      range: from && to ? { from, to } : null, counts, entries: rows, brokenSupersededBy: broken, fieldNotes: notes,
       notes: ['sessions = sessions that tripped the entry (once per session); only Edit/Write paths and Bash command prefixes count',
         'trip data from Claude Code and Codex sessions (the trap check hook, and the mod\'s tripwire when installed); Antigravity/Gemini never record trips',
         'unanchored entries can never trip by design'],
@@ -960,7 +1263,12 @@ function stats({ o, entries, M, log, cwd, env, now }) {
   }
   log('');
   log(M(T.summary(counts, o.days)));
+  // the re-check line only when the registry uses those fields at all: "20 unverified" would read as a verdict otherwise
+  if (rows.some((r) => r.verified || r.generatedBy || r.staleAfter)) log(M(T.trustSummary(counts)));
   for (const r of rows) if (r.deadPaths?.length) log(M(T.deadAnchor(r.name, r.deadPaths.join(', '))));
+  for (const b of broken) log(M(T.brokenPointer(b.name, b.supersededBy, b.reason)));
+  for (const r of rows) if (r.stale && parseOkfTime(r.staleAfter) !== null) log(M(T.staleEntry(r.name, r.staleAfter)));
+  for (const n of notes) log(M(T.fieldNote(n)));
   if (!tripData) log(M(T.noData(dir)));
   else if (from && to) log(M(T.range(contributing.size, localDay(from), localDay(to), o.days)));
   else log(M(T.rangeEmpty(files.length, o.days)));

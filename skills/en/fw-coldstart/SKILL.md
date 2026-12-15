@@ -34,7 +34,10 @@ Purpose: before touching any file, recover to a "safe takeover" state with the m
 3. Read only when needed: `DECISIONS.md` (mandatory before changing an established direction), `TRAPS.md` (check when hitting weird symptoms;
    **also — if the work you're about to do touches the territory of a trap, read that entry before you act**, don't wait for the
    symptom, by then you've already stepped in it)
-   — in both, **skip entries marked superseded** (they are history; when old and new conflict, trust active / the newer date)
+   — in both, **skip entries marked superseded** (they are history; when old and new conflict, trust active / the newer date);
+     a superseded TRAPS entry with `superseded_by: <name>` has a replacement — read that entry instead
+   — a TRAPS entry past its `stale_after` date (the trap hint marks it `stale since …`; `npx flightwake traps stats` lists them) is due
+     for a re-check: treat it as a lead until you have checked it, then add a `verified` item and move or remove `stale_after` (/fw-trap)
    — for TRAPS entries, **check `confidence` first**: only `confirmed` may be treated as a rule; `probable`/`suspected`/
      legacy entries without the field are **leads, not facts** — and must **never** be used to argue "doing it this way is safe"
      (a wrong safety call hits prod and your users directly). To proceed on one, verify it yourself first, then write the result
@@ -54,7 +57,7 @@ Purpose: before touching any file, recover to a "safe takeover" state with the m
   **Start the proposal from data**: run `npx flightwake traps stats` (read-only) first — its count is sessions that tripped the entry
   (once per session), and only Edit/Write paths, Bash command prefixes and paths a Bash command writes count; a path a command only reads or mentions does not.
   Unanchored entries → candidates for adding `paths`/`commands` anchors; anchored but no session tripped it in a long time →
-  candidates to re-verify or supersede; tripped by many sessions → keep. stats covers Claude Code and Codex sessions
+  candidates to re-verify or supersede; past `stale_after` → re-verify first; tripped by many sessions → keep. stats covers Claude Code and Codex sessions
   (Antigravity/Gemini never record trips); when it says there is no trip data, don't read "never tripped" as "unused"
   **The proposal must be approvable with a single word**: give the diagnosis first (what's slow: STATE too long/stale?
   last session never wrapped up? too many stale TRAPS/DECISIONS entries? records using codenames outsiders can't read?),

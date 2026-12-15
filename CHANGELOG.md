@@ -9,11 +9,40 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
 ## [Unreleased]
 
 ### Changed
+- README (en, zh-TW): the OKF link points at the spec's current home (`open-knowledge-format/open-knowledge-format`, v0.3),
+  and the paragraph no longer calls `[[links]]` an OKF convention — OKF 0.3 counts only standard Markdown links.
+- **A TRAPS `status` nobody defined is no longer treated as active** (OKF 0.3): an entry whose status is not `active`,
+  `superseded` or one of OKF's words (`stable`, `deprecated`, `draft`) stops hinting, and `traps stats` flags it. Before,
+  anything other than `superseded` counted as active, so a `status: resolved` kept hinting.
 - **Node ≥ 22** (`engines`): Node 18 and 20 are end-of-life. `doctor` warns on 18–21 instead of passing.
 - Gemini CLI, `fleet`, the side panel, `spend`, the role guard, `roles` and the Orca block are labeled **experimental**:
   they keep working and get fixes, but are outside the 1.0 compatibility promise.
 
 ### Added
+- **TRAPS entries can say what replaced them: `superseded_by: <name>`** (optional, on a `status: superseded` entry; the idea
+  comes from OKF 0.3). Until now the replacement was only a `[[link]]` in the body. `traps stats` warns when the name
+  matches no entry, when following it loops, or when the entry is still active (`--json`: `brokenSupersededBy`);
+  `traps similar` shows where a superseded candidate points. `/fw-trap` and the TRAPS template (en, zh-TW) mention the
+  field, and `/fw-coldstart` says to read the replacement. Older readers ignore it; entries without it read as before.
+- **TRAPS entries can carry OKF's provenance, trust and freshness fields** (optional, experimental; OKF 0.2 and 0.3):
+  `generated: { by, at }` (who wrote the current text, and its last real change), `verified: [{ by, at }]` (each re-check
+  that the entry still holds), `stale_after` (due for a re-check from this day) and `sources` (what the entry derives
+  from; cite as `[^id]`). They are written the way OKF writes them, on one line or as an indented block, and read by OKF's
+  rules: only re-checks at or after `generated.at` count, only `human:<id>` makes an entry human-reviewed, and a
+  `stale_after` that is not a date is never fresh. `traps stats` shows the trust tiers and stale entries and names
+  anything it could not use (`--json`: `trust`, `verified`, `generatedBy`, `staleAfter`, `stale`, `fieldNotes`); the trap
+  hint in Claude Code and Codex marks a stale entry (`[confirmed, stale since …]`). `/fw-trap` and `/fw-coldstart`
+  (en, zh-TW) say when to write each field — an agent writes `human:` only when that person said they checked it
+  themselves. `confidence` stays what it was: it rates the root cause, not who looked. Still zero dependencies: the
+  reader handles the few YAML shapes these fields use. `docs/okf.md` has a version-by-version table.
+- **`traps export --okf=<dir>`: the trap registry as an OKF v0.3 bundle** (experimental, outside the 1.0 promise) —
+  `index.md` plus one concept per entry, so OKF tools such as the `okf-consume` skill can read a repo's traps. One way:
+  TRAPS.md stays the source, and the same TRAPS.md gives the same files. `active` / `superseded` map to `stable` /
+  `deprecated`, `superseded_by` to the concept's path, `[[entry]]` to a Markdown link; `generated`, `verified`,
+  `stale_after` and `sources` go out as the entry wrote them; `confidence`, `paths`, `commands` and the rest travel as
+  `x-flightwake-*`. Nothing is invented: an entry without `verified` gets none, and no time is added. Frontmatter you add
+  to the exported `index.md` (a `license`, a title) is kept on the next export. The folder must be new, empty or an
+  earlier export. Checked with the OKF repository's own `validate.py` and `scan.py`. See `docs/okf.md`.
 - **The obligation block gets two lines** (en, zh-TW): when a `.flightwake` record or an instruction file contradicts the
   current code, follow the code, tell the user, and fix or supersede the record; and pitfalls go through `/fw-trap`, not
   into instruction files through `/learn` or similar tools. `/fw-coldstart` has the same rule as a red line.

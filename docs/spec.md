@@ -17,7 +17,7 @@ migrating them.
 | `STATE.md` | YAML frontmatter with `updated`, `updated_by`, `latest_record` (a path under `records/`, or `none`) and `health` (`green` / `yellow` / `red`, optional `# comment`). The body is free Markdown. |
 | `records/YYMMDD-slug.md` | One file per record, named by date and slug. Frontmatter `record_id`, `session`, `date`, `repos`, `tests`, `prod_changes`. Handoffs are `records/YYMMDD-slug-CONTEXT.md`. |
 | `DECISIONS.md` | Append-only Markdown table `Date \| Decision \| Why \| Re-evaluate when`, newest first. A superseded row keeps its place and starts its decision cell with `[superseded→<date>]`. |
-| `TRAPS.md` | Entries of `---` frontmatter + body. Fields: `name` (kebab-case, unique), `type` (`trap` / `gotcha` / `constraint`), `status` (`active` / `superseded`), `confidence` (`confirmed` / `probable` / `suspected`; absent = unknown), `tags`, `discovered`, optional `paths` (repo-relative globs), `commands` (command prefixes), `retire_when`. Entries are never deleted; compaction changes `status`. |
+| `TRAPS.md` | Entries of `---` frontmatter + body. Fields: `name` (kebab-case, unique), `type` (`trap` / `gotcha` / `constraint`), `status` (`active` / `superseded`), `confidence` (`confirmed` / `probable` / `suspected`; absent = unknown), `tags`, `discovered`, optional `paths` (repo-relative globs), `commands` (command prefixes), `retire_when`, `superseded_by` (the `name` of the entry that replaces a superseded one). Entries are never deleted; compaction changes `status`. OKF's status words are read too (`stable` = active, `deprecated` = superseded, `draft` = current); any other `status` is not current: the entry stops hinting and `traps stats` flags it. |
 | `hooks/` | Framework-owned: `update` overwrites it. |
 
 New optional fields may be added in a minor version; readers ignore fields they don't know.
@@ -65,6 +65,9 @@ These work and get fixes, but may change or be removed in a minor version:
 - `fleet`, the side panel / fleet console, `spend` and the role guard in the Claude Code mod.
 - `roles` (`npx flightwake roles …`, `fw-roles`).
 - The Orca collaboration block (`--orca`).
+- The OKF provenance, trust and freshness fields in TRAPS entries (`generated`, `verified`, `stale_after`, `sources`), and
+  what `traps stats` and the trap hint say about them; `traps export --okf=<dir>` and the files it writes
+  ([docs/okf.md](okf.md)). OKF itself is before 1.0. Entries that carry the fields stay readable: unknown fields are ignored.
 - The wording of every message, prompt and skill text (they are for people and agents, not for parsing).
 
 ---
@@ -72,9 +75,9 @@ These work and get fixes, but may change or be removed in a minor version:
 ## 繁體中文摘要
 
 1.0.0 起照語意化版本:上面「Stable」列的東西只在主版本號變動時才會有不相容的改變。穩定的範圍是:`.flightwake/` 五種檔案的格式
-(STATE frontmatter、record 檔名與 frontmatter、DECISIONS 表格與 superseded 寫法、TRAPS 欄位)、說明檔裡 `flightwake:begin/end` 標記區塊
+(STATE frontmatter、record 檔名與 frontmatter、DECISIONS 表格與 superseded 寫法、TRAPS 欄位;TRAPS 的 `status` 也讀得懂 OKF 的 `stable` / `deprecated` / `draft`,其他沒定義過的值不算現行)、說明檔裡 `flightwake:begin/end` 標記區塊
 (區塊內歸 flightwake,區塊外歸你)、CLI 指令與旗標與退出碼、兩個 hook 的行為(Stop 在 STATE 落後 3 個以上 commit 或 green 卻沒有 tests 證據時提醒、不硬擋;PreToolUse 只提示不擋)、
 安裝的寫入範圍,以及 Claude Code、Codex、agy 三個平台(macOS、Linux,Node ≥ 22)。新增欄位或屬性可以在次版本出現,讀取端會忽略不認得的。
 
-**實驗性、不在承諾內**:Gemini CLI、mod 裡的 fleet/面板/spend/角色守門、`roles`、Orca 協作區塊,以及所有訊息與 skill 的文字。
+**實驗性、不在承諾內**:Gemini CLI、mod 裡的 fleet/面板/spend/角色守門、`roles`、Orca 協作區塊、TRAPS 條目裡 OKF 的出處/查證/時效欄位(`generated`、`verified`、`stale_after`、`sources`)與 `traps export --okf`(OKF 本身還沒到 1.0;帶這些欄位的條目照樣讀得到),以及所有訊息與 skill 的文字。
 它們照常可用、會修問題,但次版本就可能改或拿掉。

@@ -64,16 +64,20 @@ function modTripwireOff(env) {
 const clip = (s) => (s.length > MAX_LINE ? `${s.slice(0, MAX_LINE)}…` : s);
 
 /** The hint text. Same wording as the mod's tripwire (mods/flightwake/hooks/features/tripwire.ts render). */
-function render(shown, more) {
+function render(shown, more, isStale = () => false) {
   const lines = [];
   let isLead = false;
+  let hasStale = false;
   for (const { entry, via } of shown) {
     if (entry.confidence !== 'confirmed') isLead = true;
+    // past stale_after (OKF §5.5): due for a re-check, shown next to the confidence
+    const mark = isStale(entry) ? `${entry.confidence}, stale since ${entry.staleAfter}` : entry.confidence;
+    if (mark !== entry.confidence) hasStale = true;
     lines.push(M({
-      en: `flightwake TRAPS: \`${entry.name}\` [${entry.confidence}] matches ${via}`,
-      'zh-TW': `flightwake TRAPS:\`${entry.name}\` [${entry.confidence}] 命中 ${via}`,
-      'zh-CN': `flightwake TRAPS:\`${entry.name}\` [${entry.confidence}] 命中 ${via}`,
-      ja: `flightwake TRAPS: \`${entry.name}\` [${entry.confidence}] が ${via} に該当`,
+      en: `flightwake TRAPS: \`${entry.name}\` [${mark}] matches ${via}`,
+      'zh-TW': `flightwake TRAPS:\`${entry.name}\` [${mark}] 命中 ${via}`,
+      'zh-CN': `flightwake TRAPS:\`${entry.name}\` [${mark}] 命中 ${via}`,
+      ja: `flightwake TRAPS: \`${entry.name}\` [${mark}] が ${via} に該当`,
     }));
     const detail = [entry.labelled[1], entry.labelled[2]].filter(Boolean);
     if (detail.length) for (const l of detail) lines.push(`  ${clip(l)}`);
@@ -93,6 +97,12 @@ function render(shown, more) {
       'zh-TW': '注意:probable/suspected/unknown 的條目是線索,不是定論。採信前先驗證,也不可拿它來論證某件事是安全的。',
       'zh-CN': '注意:probable/suspected/unknown 的条目是线索,不是定论。采信前先验证,也不可拿它来论证某件事是安全的。',
       ja: '注意: probable/suspected/unknown のエントリは手がかりであり確定事項ではありません。依拠する前に検証し、安全性の根拠には使わないでください。',
+    }));
+  }
+  if (hasStale) {
+    lines.push(M({
+      en: 'Note: a stale entry is past its stale_after date. Check that it still holds before relying on it; then add a verified event and move or remove stale_after (fw-trap).',
+      'zh-TW': '注意:標 stale 的條目已過了 stale_after 的日期。採信前先確認它還成立;確認後加一筆 verified,並把 stale_after 往後移或拿掉(fw-trap)。',
     }));
   }
   return lines.join('\n');
@@ -233,7 +243,7 @@ async function main() {
     for (const h of shown) rec.data.repos[root][key(h)] = { at, toolUseId };
     saveRecord(rec);
   }
-  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: render(shown, more) } }));
+  process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: render(shown, more, (e) => typeof core.isStale === 'function' && core.isStale(e, Date.now())) } }));
 }
 
 try { await main(); } catch { /* a failing trap check never touches the person's work */ }

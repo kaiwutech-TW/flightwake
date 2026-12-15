@@ -19,6 +19,17 @@
 // No regex is ever taken from user data. Missing `status` → active; missing `confidence` → unknown (a lead); an entry
 // whose text still holds a `{{…}}` placeholder is template residue and skipped. Unknown fields (`retire_when`, …) are
 // ignored, so older readers tolerate newer entries (DECISIONS 2026-07-18).
+// `superseded_by: <name>` (optional, after OKF 0.3 §5.4) names the entry that replaces a superseded one. Here the value
+// is an entry name in the same file, not a path; `[[name]]` is read as `name`. It never takes part in matching.
+// `status` also reads OKF's words: `stable` → active, `deprecated` → superseded, `draft` stays `draft` (current, a lead).
+// Any other value is kept as written and is NOT current (OKF 0.3 §5.4): the entry stops matching; `traps stats` flags it.
+// Provenance, trust and freshness (optional, written and read as OKF 0.2/0.3 §5 defines them; none takes part in matching):
+//   generated: { by: "claude-code/opus-5.5", at: "2026-12-15T09:00:00Z" }   who wrote the current text; its last real change
+//   verified: [{ by: "human:ada", at: "2026-12-16T02:00:00Z" }]             each re-check that the entry still holds
+//   stale_after: "2027-03-01"                                               re-check on or after this instant
+//   sources: [{ id: "docs", resource: "https://…", title: "…" }]            what the entry derives from
+// Each may be a one-line flow value or an indented block (readField). An event without `by` and `at`, a source
+// without `resource`, a `generated` without `by`: ignored, and named in the entry's `ignored` list.
 
 const ENTRY_RE = /^---[ \t]*\r?\n([\s\S]*?)\r?\n---[ \t]*\r?\n([\s\S]*?)(?=^---[ \t]*\r?\n[A-Za-z_][\w-]*:|(?![\s\S]))/gm;
 
@@ -50,6 +61,144 @@ export function parseInlineList(v) {
   return items;
 }
 
+// ── Structured values ────────────────────────────────────────────────────────────────────────────────────────────────
+// Not a YAML parser: just the shapes the OKF families use — scalars, "quoted" strings, [lists] and { mappings } in flow
+// style (nested), and one level of block style under a key (a mapping, or a list whose items are scalars, flow values or
+// flat mappings). Scalars stay strings. Anything else is read as far as it goes and never throws.
+
+const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/** `value  # comment` → `value`: a `#` after whitespace (or first), outside quotes, starts a comment. */
+export function stripComment(v) {
+  const s = String(v ?? '');
+  let quote = '';
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      if (c === '\\' && quote === '"') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i);
+  }
+  return s;
+}
+
+/** A YAML flow value as strings, arrays and plain objects: `{ by: "human:ada", at: 2026-12-15 }` → { by, at }. */
+export function parseFlow(text) {
+  const s = String(text ?? '');
+  let i = 0;
+  const ws = () => { while (i < s.length && /\s/.test(s[i])) i++; };
+  const quoted = () => {
+    const q = s[i++];
+    let out = '';
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (q === '"' && c === '\\' && i + 1 < s.length) { out += s[++i]; continue; }
+      if (c === q) {
+        if (q === "'" && s[i + 1] === "'") { out += "'"; i++; continue; }
+        i++;
+        return out;
+      }
+      out += c;
+    }
+    return out; // unterminated: what is there
+  };
+  const value = (stops) => {
+    ws();
+    const c = s[i];
+    if (c === '{') {
+      i++;
+      const out = {};
+      while (i < s.length) {
+        ws();
+        if (s[i] === '}') { i++; break; }
+        if (s[i] === ',') { i++; continue; }
+        if (i >= s.length) break;
+        let k;
+        if (s[i] === '"' || s[i] === "'") k = quoted();
+        else {
+          const from = i;
+          // a key ends at a `:` followed by whitespace, a separator or the end (`human:ada` is one plain scalar)
+          while (i < s.length && s[i] !== ',' && s[i] !== '}' && !(s[i] === ':' && (i + 1 >= s.length || /[\s,}]/.test(s[i + 1])))) i++;
+          k = s.slice(from, i).trim();
+        }
+        ws();
+        let v = '';
+        if (s[i] === ':') { i++; v = value(',}'); }
+        if (k && !UNSAFE_KEYS.has(k) && !(k in out)) out[k] = v;
+      }
+      return out;
+    }
+    if (c === '[') {
+      i++;
+      const out = [];
+      while (i < s.length) {
+        ws();
+        if (s[i] === ']') { i++; break; }
+        if (s[i] === ',') { i++; continue; }
+        if (i >= s.length) break;
+        out.push(value(',]'));
+      }
+      return out;
+    }
+    if (c === '"' || c === "'") return quoted();
+    const from = i;
+    while (i < s.length && !stops.includes(s[i])) i++;
+    return s.slice(from, i).trim();
+  };
+  return value('');
+}
+
+/**
+ * One frontmatter field as a value, or undefined when the key is absent or empty. `key: <flow value>` on its line, or
+ * `key:` followed by a block: indented `k: v` lines (a mapping), or `- …` items (a list; an item is a scalar, a flow
+ * value, or `- k: v` with further `k: v` lines under it). The last `key:` line wins, as in parseFlatYaml.
+ */
+export function readField(block, key) {
+  const lines = String(block ?? '').split(/\r?\n/);
+  let at = -1;
+  for (let j = 0; j < lines.length; j++) if (lines[j].startsWith(`${key}:`)) at = j;
+  if (at < 0) return undefined;
+  const inline = stripComment(lines[at].slice(key.length + 1)).trim();
+  if (inline) return parseFlow(inline);
+  const under = [];
+  for (let j = at + 1; j < lines.length; j++) {
+    const l = lines[j];
+    if (!l.trim()) continue;
+    if (!/^(?:[ \t]|-(?:[ \t]|$))/.test(l)) break;
+    if (!/^[ \t]*#/.test(l)) under.push(l);
+  }
+  if (!under.length) return undefined;
+  const kv = (t) => {
+    const m = /^([A-Za-z_][\w-]*):(?:[ \t]+(.*))?$/.exec(t);
+    return m && m[1] !== undefined ? [m[1], m[2] === undefined ? '' : parseFlow(stripComment(m[2]).trim())] : null;
+  };
+  const put = (o, p) => { if (!UNSAFE_KEYS.has(p[0]) && !(p[0] in o)) o[p[0]] = p[1]; };
+  if (!/^[ \t]*-(?:[ \t]|$)/.test(under[0])) {
+    const out = {};
+    for (const l of under) { const p = kv(l.trim()); if (p) put(out, p); }
+    return out;
+  }
+  const out = [];
+  let cur = null;
+  for (const l of under) {
+    const m = /^[ \t]*-(?:[ \t]+(.*))?$/.exec(l);
+    if (!m) { const p = kv(l.trim()); if (p && cur) put(cur, p); continue; }
+    const t = stripComment(m[1] ?? '').trim();
+    const p = /^[{["']/.test(t) ? null : kv(t);
+    if (p) { cur = {}; put(cur, p); out.push(cur); } else { cur = null; if (t) out.push(parseFlow(t)); }
+  }
+  return out;
+}
+
+const isMap = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isBlank = (v) => v === undefined || v === null || v === '' || v === 'null' || v === '~' || (Array.isArray(v) && v.length === 0);
+/** OKF §11.2: nothing, '' and [] are an absent key; one item stands for a list of one. */
+const asList = (v) => (isBlank(v) ? [] : Array.isArray(v) ? v : [v]);
+const str = (v) => (typeof v === 'string' ? v.trim() : '');
+
+const STATUS_WORDS = { '': 'active', active: 'active', stable: 'active', superseded: 'superseded', deprecated: 'superseded', draft: 'draft' };
+
 /** FNV-1a 32-bit, hex — a cheap content version for dedup keys (not a security hash). */
 export function contentHash(text) {
   let h = 0x811c9dc5;
@@ -77,13 +226,39 @@ export function parseTraps(text) {
     if (!name) continue;
     if (/\{\{[^}\n]*\}\}/.test(fmText) || /\{\{[^}\n]*\}\}/.test(body)) continue;
     const conf = (fm.confidence ?? '').toLowerCase();
+    const rawStatus = (fm.status ?? '').toLowerCase();
+    const ignored = [];
+    const gen = readField(fmText, 'generated');
+    let generated = null;
+    if (isMap(gen) && str(gen.by)) generated = { by: str(gen.by), at: str(gen.at) };
+    else if (!isBlank(gen)) ignored.push('generated');
+    const verified = [];
+    asList(readField(fmText, 'verified')).forEach((v, i) => {
+      if (isMap(v) && str(v.by) && str(v.at)) verified.push({ by: str(v.by), at: str(v.at) });
+      else ignored.push(`verified[${i}]`);
+    });
+    const sources = [];
+    asList(readField(fmText, 'sources')).forEach((v, i) => {
+      if (isMap(v) && str(v.resource)) sources.push(v);
+      else ignored.push(`sources[${i}]`);
+    });
+    const window = readField(fmText, 'usage_window');
+    const stale = isBlank(fm.stale_after) ? '' : fm.stale_after;
     out.push({
       name,
-      status: (fm.status ?? 'active').toLowerCase() || 'active',
+      status: Object.hasOwn(STATUS_WORDS, rawStatus) ? STATUS_WORDS[rawStatus] : rawStatus,
       confidence: conf === 'confirmed' || conf === 'probable' || conf === 'suspected' ? conf : 'unknown',
       type: fm.type ?? '',
       tags: parseInlineList(fm.tags),
       discovered: fm.discovered ?? '',
+      supersededBy: (fm.superseded_by ?? '').replace(/^\[\[|\]\]$/g, '').trim(),
+      retireWhen: fm.retire_when ?? '',
+      generated,
+      verified,
+      staleAfter: stale,
+      sources,
+      usageWindow: isMap(window) ? window : null,
+      ignored,
       paths: parseInlineList(fm.paths),
       commands: parseInlineList(fm.commands),
       labelled: body.split(/\r?\n/).filter((l) => /^\*\*[^*]+\*\*/.test(l.trim())).map((l) => l.trim()),
@@ -94,7 +269,45 @@ export function parseTraps(text) {
   return out;
 }
 
-export const isActive = (e) => e.status !== 'superseded';
+/** Current entries: active, or OKF's `draft`. Superseded entries and entries with a status nobody defined are not. */
+export const isActive = (e) => e.status === 'active' || e.status === 'draft';
+
+// ── Trust and freshness (OKF §5) ─────────────────────────────────────────────────────────────────────────────────────
+
+/** An RFC 3339 date-time with an offset, or a date (the start of that day, UTC) → ms; anything else → null. */
+export function parseOkfTime(v) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[Tt](\d{2}):(\d{2}):(\d{2})(\.\d+)?([Zz]|[+-]\d{2}:\d{2}))?$/.exec(String(v ?? '').trim());
+  if (!m) return null;
+  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const day = new Date(Date.UTC(y, mo - 1, d));
+  if (day.getUTCFullYear() !== y || day.getUTCMonth() !== mo - 1 || day.getUTCDate() !== d) return null; // 02-30
+  if (m[4] === undefined) return day.getTime();
+  const t = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}${m[7] ?? ''}${m[8].toUpperCase()}`);
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * The verification events that count (§5.3): those at or after `generated.at`, or every one when there is no readable
+ * `generated.at` to compare with. An event whose own time does not parse never counts.
+ */
+export function currentVerified(e) {
+  const g = e.generated && e.generated.at ? parseOkfTime(e.generated.at) : null;
+  return e.verified.filter((v) => { const t = parseOkfTime(v.at); return t !== null && (g === null || t >= g); });
+}
+
+/** 'unverified' | 'machine-confirmed' | 'human-reviewed' — from the current events only; only `human:<id>` is a person (§7). */
+export function trustTier(e) {
+  const cur = currentVerified(e);
+  if (!cur.length) return 'unverified';
+  return cur.some((v) => v.by.startsWith('human:')) ? 'human-reviewed' : 'machine-confirmed';
+}
+
+/** Past `stale_after` (§5.5): due for a re-check, not false. A value that does not parse is never fresh. */
+export function isStale(e, now) {
+  if (!e.staleAfter) return false;
+  const t = parseOkfTime(e.staleAfter);
+  return t === null || now >= t;
+}
 export const hasMatchers = (e) => e.paths.length > 0 || e.commands.length > 0;
 
 // ── Globs ────────────────────────────────────────────────────────────────────────────────────────────────────────────

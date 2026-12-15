@@ -10,7 +10,8 @@
 ---
 name: {{kebab-case-slug}}
 type: trap          # trap | gotcha | constraint
-status: active      # active | superseded(過時不刪,改此欄並在內文指向 [[取代條目]] 或 record)
+status: active      # active | superseded(過時不刪,改此欄並在內文指向 [[取代條目]] 或 record;
+                    #   有另一條取代它時,再加一行 `superseded_by: <那一條的名稱>`)
 confidence: suspected  # confirmed(受控實驗坐實:改變因 → 症狀跟著出現/消失,至少兩次;
                        #           非因果事實則為「窮盡查證 + 指得出一手來源」)
                        # probable(多次觀察一致,但沒做對照組)
@@ -21,6 +22,11 @@ discovered: {{YYYY-MM-DD}}
 paths: []          # 選填:這個坑相關的檔案,repo 相對路徑的 glob — 例如 ["src/db/**", "*.sql"]
 commands: []       # 選填:這個坑相關的指令前綴 — 例如 ["npm run migrate"]。留空即可;
                    #   裝了 Claude Code mod 時,碰到相符的檔案或指令會把這條提示給 agent(每 session 一次)
+# 選填,寫法和 OKF 相同(沒有真實內容可填的就不寫):
+# generated: { by: "<工具>/<模型> 或 human:<代號>", at: "YYYY-MM-DDTHH:MM:SSZ" }   這份內容誰寫的、上次實質改動的時間
+# verified: [{ by: "human:<代號>", at: "YYYY-MM-DDTHH:MM:SSZ" }]   每次重新查證這條仍成立,就加一筆
+# stale_after: "YYYY-MM-DD"   這天起該重新查證——只在真的知道日期時填
+# sources: [{ id: "docs", resource: "https://…", title: "…" }]   這條所依據的資料;內文用 [^docs] 引用
 ---
 
 **症狀**:{{看到什麼(錯誤訊息/怪行為)——這欄永遠是事實,錯誤訊息照貼}}

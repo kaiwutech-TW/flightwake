@@ -110,7 +110,7 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
                                    the skills and hooks once per user (each platform's own plugin system); then
                                    init --global / update --global in a repo leaves its own copies out (runs anywhere)
   npx flightwake --version         print the installed version
-  npx flightwake traps similar --name='<slug>' [--tags='…'] [--paths='…'] [--commands='…'] [--json] <<'EOF' … EOF | traps stats [--json] [--days=N] | traps forget [--dry-run] | traps rules [--dry-run]
+  npx flightwake traps similar --name='<slug>' [--tags='…'] [--paths='…'] [--commands='…'] [--json] <<'EOF' … EOF | traps stats [--json] [--days=N] | traps forget [--dry-run] | traps rules [--dry-run] | traps export --okf=<dir> [--dry-run]
   Run at the target repo root.
   setup       interactive (needs a terminal): the language question starts on your terminal locale (LC_ALL / LC_MESSAGES / LANG);
               add-ons are one list with the recommended ones marked * (Enter keeps them, numbers pick exactly those, 0 = none);
@@ -143,7 +143,8 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
               pick update in place / supersede / record new; the text comes from stdin — pass it with a quoted heredoc, never "…");
               stats shows how many sessions tripped each active entry (Claude Code and Codex sessions), anchored vs unanchored,
               for compaction proposals; both read only. forget [--dry-run] removes this repo's entries from <base>/trips (other repos' kept);
-              rules [--dry-run] writes .agents/rules/flightwake-trap-*.md (Antigravity model_decision rules) from the entries with paths`);
+              rules [--dry-run] writes .agents/rules/flightwake-trap-*.md (Antigravity model_decision rules) from the entries with paths;
+              export --okf=<dir> [--dry-run] writes TRAPS.md as an Open Knowledge Format v0.3 bundle (experimental; one way, regenerate after TRAPS.md changes)`);
   process.exit([...COMMANDS, 'help'].includes(cmd) ? 0 : 1);
 }
 

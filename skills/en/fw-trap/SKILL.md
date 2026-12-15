@@ -71,12 +71,28 @@ EOF
    about an idea rather than a place? Leave them empty — the entry works the same without them
    Optional: `retire_when` — one line saying when the entry can be marked superseded (e.g. `retire_when: "Codex hooks load under codex exec"`,
    `retire_when: "a smoke check enforces it"`). Compaction reads it first.
+   Optional, written the way OKF writes them — leave out whatever you have nothing true to put in:
+   - `generated: { by: "<actor>", at: "<time>" }` — who wrote the entry's current text and when it last really changed (a typo or
+     formatting fix does not count). Write it on a new entry; update it when you rewrite the root cause or the fix.
+   - `verified: [{ by: "<actor>", at: "<time>" }]` — add one item each time someone re-checks that the entry still holds (ran the
+     reproduction again, read the primary source again). Keep the earlier items as history; only items at or after `generated.at` count.
+   - `stale_after: "<date>"` — the entry is due for a re-check on or after this day (stale does not mean false). Set it only when a real
+     date is known (an announced vendor change, a scheduled migration); never make one up. A condition rather than a date goes in `retire_when`.
+   - `sources: [{ id: "docs", resource: "https://…", title: "…" }]` — outside material the entry derives from; cite one in the body
+     as `[^docs]`. The evidence line stays as it is; do not copy it here.
+   An actor is `<tool>/<model>` for an agent (`claude-code/opus-5.5`, `codex/gpt-5.5` — you, as you are running now) or `human:<id>` for a
+   person, with no spaces. **Write `human:` only when that person told you, in this session, that they checked it themselves** — a
+   re-check you did is yours. A time is a full UTC date-time (`date -u +%Y-%m-%dT%H:%M:%SZ`).
+   `verified` and `confidence` answer different questions: `verified` records who looked and when; `confidence` rates the root cause
+   and moves only by the evidence rules above. `npx flightwake traps stats` shows both, and flags stale entries and fields it could not read.
 3. All four fields: symptom (paste the original error message), root cause in one sentence, fix/workaround, evidence link (commit/record)
 4. Link related traps with `[[name]]`
 5. **Write the symptom on the spot** — details fade within half a day. **Leave the root cause unsettled until it's nailed**:
    if it isn't, mark `confidence: suspected` and note what you haven't ruled out. Don't leave the entry unwritten while
    you think, and don't dress a guess as a conclusion. Come back and raise it once you've nailed it
-6. When a new trap **replaces or covers** an existing entry: set the old entry's frontmatter `status` to `superseded` and point its body at the [[new entry]] — never delete lines,
+6. When a new trap **replaces or covers** an existing entry: set the old entry's frontmatter `status` to `superseded`, add `superseded_by: <the new entry's name>`
+   (one name; `npx flightwake traps stats` checks that it leads to an entry — leave the field out when nothing replaces the old entry, or a record does)
+   and point its body at the [[new entry]] — never delete lines,
    so an "old md vs new md" conflict always has a clear direction
 7. Judge the trap's **scope**: if it isn't specific to this repo — any project would step in it (platform/language/tool layer, e.g. Node stdin behavior, shell expansion) —
    still register it in TRAPS (the repo's registry must be self-contained: the next person or agent can't see your personal memory),

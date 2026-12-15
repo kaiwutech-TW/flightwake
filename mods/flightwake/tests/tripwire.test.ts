@@ -149,6 +149,28 @@ describe('tripwire: matching', () => {
     expect(c).toContain('`nostatus`')
   })
 
+  test('OKF status words are read; a status nobody defined is not current', async ($, on) => {
+    setup(on, traps(
+      entry('odd', { paths: '["*.sql"]', status: 'resolved' }),
+      entry('dep', { paths: '["*.sql"]', status: 'deprecated' }),
+      entry('stable', { paths: '["*.sql"]', status: 'stable' }),
+    ))
+    const c = ctx(await $.tool.call(write('/repo/a.sql')))
+    expect(c).not.toContain('`odd`')
+    expect(c).not.toContain('`dep`')
+    expect(c).toContain('`stable`')
+  })
+
+  test('an entry past stale_after is marked stale; one that is not reads as before', async ($, on) => {
+    const withStale = (name: string, at: string) => entry(name, { paths: '["*.sql"]' }).replace('type: trap\n', `type: trap\nstale_after: "${at}"\n`)
+    setup(on, traps(withStale('old', '1970-01-01'), withStale('fresh', '2999-01-01'), withStale('bad', 'next spring')))
+    const c = ctx(await $.tool.call(write('/repo/a.sql')))
+    expect(c).toContain('`old` [confirmed, stale since 1970-01-01]')
+    expect(c).toContain('`fresh` [confirmed] matches')
+    expect(c).toContain('`bad` [confirmed, stale since next spring]') // a date that cannot be read is never fresh
+    expect(c).toContain('stale_after')
+  })
+
   test('outside-root path is not matched', async ($, on) => {
     setup(on, traps(entry('sql', { paths: '["*.sql"]' })))
     expect((await $.tool.call(write('/elsewhere/a.sql'))).context).toBeUndefined()

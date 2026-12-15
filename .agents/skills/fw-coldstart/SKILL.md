@@ -27,7 +27,10 @@ description: flightwake 冷啟動 — 接手一個 repo 前先恢復狀態。Use
 2. 讀 STATE frontmatter 指向的 `latest_record`(上次收尾的完整脈絡)
 3. 只在需要時才讀:`DECISIONS.md`(要改既有方向前必讀)、`TRAPS.md`(碰到怪症狀時查;
    **另外——要做的事若碰得到某條 trap 的領域,動手前先查那條**,別等症狀出現才查,那時已經踩下去了)
-   — 兩者都**跳過標 superseded 的條目**(它們只是歷史,新舊衝突時以 active/新日期為準)
+   — 兩者都**跳過標 superseded 的條目**(它們只是歷史,新舊衝突時以 active/新日期為準);
+     superseded 的 TRAPS 條目若有 `superseded_by: <名稱>`,代表有取代它的條目——改讀那一條
+   — TRAPS 條目過了 `stale_after` 的日期(坑提示會標 `stale since …`;`npx flightwake traps stats` 會列出)就該重新查證:
+     查之前當線索看,查完加一筆 `verified`,再把 `stale_after` 往後移或拿掉(/fw-trap)
    — TRAPS 條目**先看 `confidence`**:只有 `confirmed` 能當行為準則;`probable`/`suspected`/
      未標此欄的舊條目一律當**線索**而非事實,尤其**不可**拿來論證「這樣做是安全的」
      (誤判安全會直接打到 prod 和使用者)。要據此放行就先自己驗一次,並把結果回寫升級該條
@@ -45,7 +48,7 @@ description: flightwake 冷啟動 — 接手一個 repo 前先恢復狀態。Use
   (合併重複、把已不成立的條目標 superseded——壓實是改 status 與整併,永不刪行)
   **提議從資料出發**:先跑 `npx flightwake traps stats`(唯讀)——它數的是「觸發過該條的 session 數」(同一 session 只算一次),
   且只有 Edit/Write 的路徑、Bash 指令前綴與 Bash 指令寫入的路徑算數;指令只讀或提到的路徑不算。沒有錨點的條目 → 候選:補 `paths`/`commands` 錨點;
-  有錨點但很久沒有 session 觸發 → 候選:重新驗證或 supersede;很多 session 觸發過 → 保留。stats 涵蓋 Claude Code 與 Codex 的 session
+  有錨點但很久沒有 session 觸發 → 候選:重新驗證或 supersede;過了 `stale_after` → 先重新查證;很多 session 觸發過 → 保留。stats 涵蓋 Claude Code 與 Codex 的 session
   (Antigravity/Gemini 不記觸發);它說沒有觸發資料時,不要把「沒觸發」當成「沒用」
   **提議必須具體到一個字能放行**:先給診斷(慢在哪:STATE 太長/太舊?上次沒收尾?
   TRAPS/DECISIONS 過時條目太多?記錄用了外人看不懂的代號?),再列逐條處置清單

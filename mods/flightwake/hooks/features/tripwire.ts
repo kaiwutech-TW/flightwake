@@ -18,7 +18,7 @@ import type { EngineInterface, On } from 'claude-code'
 import { M, fwContext, readRel, TRAPS_REL } from '../lib/core'
 import type { Io, Lang } from '../lib/core'
 import { addTrips, fleetBase, hasTrip } from '../lib/fleet'
-import { matchBash, matchFile } from '../lib/traps-core.mjs'
+import { isStale, matchBash, matchFile } from '../lib/traps-core.mjs'
 import { hasMatchers, isActive, parseTraps, REFUSAL_RE } from '../lib/traps'
 import type { TrapEntry } from '../lib/traps'
 
@@ -55,17 +55,21 @@ const aimed = (hits: ReadonlyArray<{ entry: TrapEntry; via: string }>): Hit[] =>
 
 const clip = (s: string): string => (s.length > MAX_LINE ? `${s.slice(0, MAX_LINE)}…` : s)
 
-function render(lang: Lang, shown: Hit[], more: number): string {
+function render(lang: Lang, shown: Hit[], more: number, now: number): string {
   const lines: string[] = []
   let isLead = false
+  let hasStale = false
   for (const { entry, via } of shown) {
     if (entry.confidence !== 'confirmed') isLead = true
+    // past stale_after (OKF §5.5): due for a re-check, shown next to the confidence
+    const mark = isStale(entry, now) ? `${entry.confidence}, stale since ${entry.staleAfter}` : entry.confidence
+    if (mark !== entry.confidence) hasStale = true
     lines.push(
       M(lang, {
-        en: `flightwake TRAPS: \`${entry.name}\` [${entry.confidence}] matches ${via}`,
-        'zh-TW': `flightwake TRAPS:\`${entry.name}\` [${entry.confidence}] 命中 ${via}`,
-        'zh-CN': `flightwake TRAPS:\`${entry.name}\` [${entry.confidence}] 命中 ${via}`,
-        ja: `flightwake TRAPS: \`${entry.name}\` [${entry.confidence}] が ${via} に該当`,
+        en: `flightwake TRAPS: \`${entry.name}\` [${mark}] matches ${via}`,
+        'zh-TW': `flightwake TRAPS:\`${entry.name}\` [${mark}] 命中 ${via}`,
+        'zh-CN': `flightwake TRAPS:\`${entry.name}\` [${mark}] 命中 ${via}`,
+        ja: `flightwake TRAPS: \`${entry.name}\` [${mark}] が ${via} に該当`,
       }),
     )
     const detail = [entry.labelled[1], entry.labelled[2]].filter((l): l is string => !!l)
@@ -91,6 +95,12 @@ function render(lang: Lang, shown: Hit[], more: number): string {
         ja: '注意: probable/suspected/unknown のエントリは手がかりであり確定事項ではありません。依拠する前に検証し、安全性の根拠には使わないでください。',
       }),
     )
+  }
+  if (hasStale) {
+    lines.push(M(lang, {
+      en: 'Note: a stale entry is past its stale_after date. Check that it still holds before relying on it; then add a verified event and move or remove stale_after (fw-trap).',
+      'zh-TW': '注意:標 stale 的條目已過了 stale_after 的日期。採信前先確認它還成立;確認後加一筆 verified,並把 stale_after 往後移或拿掉(fw-trap)。',
+    }))
   }
   return lines.join('\n')
 }
@@ -204,7 +214,12 @@ async function hintFor($: EngineInterface, e: Record<string, unknown>, mayRecord
     return { sessionId, keys: [...seen, ...fresh.filter((h) => byHook.has(key(h))).map(key), ...shown.map(key)] }
   })
   if (!shown.length) return null
-  return render(ctx.lang, shown, more)
+  // the engine's clock when it has one (as recordTrips does); it only decides whether an entry is past stale_after
+  let now = Date.now()
+  if (shown.some((h) => h.entry.staleAfter)) {
+    try { const t = await $.clock.now(); if (typeof t === 'number' && Number.isFinite(t)) now = t } catch {}
+  }
+  return render(ctx.lang, shown, more, now)
 }
 
 export type TripwireSwitches = { trips: boolean }

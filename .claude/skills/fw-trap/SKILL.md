@@ -68,12 +68,27 @@ EOF
    不填的條目照常運作
    選填 `retire_when`——一行寫出這條什麼時候可以標 superseded(例:`retire_when: "codex exec 會載入專案 hook 時"`、
    `retire_when: "smoke 有檢查守住時"`)。壓實時先看這欄。
+   選填的出處與查證欄位,寫法和 OKF 相同——沒有真實內容可填的就不寫:
+   - `generated: { by: "<actor>", at: "<時間>" }`——現在這份內容是誰寫的、上次**實質**改動的時間(改錯字、調排版不算)。
+     新條目寫上;改寫根因或解法時更新它。
+   - `verified: [{ by: "<actor>", at: "<時間>" }]`——每次有人重新查證這條仍然成立(重跑重現步驟、重讀一手來源),就加一筆。
+     舊的留著當歷史;只有時間在 `generated.at` 之後(含同時)的才算數。
+   - `stale_after: "<日期>"`——這天起該重新查證(過期不代表內容錯了)。只在真的知道日期時填(廠商公告的改版、排定的遷移),
+     不要自己編一個;是「條件」而不是日期的,寫在 `retire_when`。
+   - `sources: [{ id: "docs", resource: "https://…", title: "…" }]`——這條所依據的外部資料;內文用 `[^docs]` 標出是哪一句。
+     佐證欄照寫,不要重抄到這裡。
+   actor 的寫法:agent 寫 `<工具>/<模型>`(`claude-code/opus-5.5`、`codex/gpt-5.5`——就是現在的你),人寫 `human:<代號>`,都不含空白。
+   **`human:` 只有在本人於這個 session 親口說他自己查過時才能寫**——你查的就寫你自己。時間寫完整的 UTC 時間(`date -u +%Y-%m-%dT%H:%M:%SZ`)。
+   `verified` 和 `confidence` 問的是不同的事:`verified` 記誰在何時查過;`confidence` 評根因的把握,只照上面的佐證要求升降。
+   `npx flightwake traps stats` 兩者都列,也會標出過期待查的條目和讀不懂的欄位。
 3. 四欄都要:症狀(原始錯誤訊息照貼)、根因一句話、解法/繞法、佐證連結(commit/record)
 4. 相關的坑用 `[[name]]` 互連
 5. **症狀當下就寫**——細節半天就忘;**根因待坐實再定案**——還沒坐實就先標
    `confidence: suspected` 並寫下還沒排除什麼,不要空著等想清楚,也不要把猜測寫成定論。
    之後坐實了回頭升級
-6. 新坑**取代或涵蓋**既有條目時:舊條目 frontmatter 的 `status` 改 `superseded`、內文指向 [[新條目]]——不刪行,
+6. 新坑**取代或涵蓋**既有條目時:舊條目 frontmatter 的 `status` 改 `superseded`、加上 `superseded_by: <新條目的名稱>`
+   (只寫一個名稱;`npx flightwake traps stats` 會檢查它指得到條目——沒有條目取代它,或取代它的是一份 record 時,不寫這個欄位)、
+   內文指向 [[新條目]]——不刪行,
    讓「舊 md vs 新 md」的衝突有明確方向邊
 7. 判斷坑的**範疇**:若坑不是本 repo 特有、任何專案都會踩(平台/語言/工具層,如 Node stdin 行為、shell 展開)——
    TRAPS 照登(repo 登記簿必須自足:接手者與其他 agent 看不到你的個人記憶),
