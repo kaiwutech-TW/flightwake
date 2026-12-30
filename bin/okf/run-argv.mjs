@@ -49,10 +49,13 @@ export function runArgv(contract, values, { cwd = process.cwd(), timeoutMs = DEF
     let kept = 0;
     let settled = false;
     let timer = null;
+    let giveUp = null;
+    let timedOut = false;
     const finish = (extra) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      clearTimeout(giveUp);
       let buf = Buffer.concat(chunks);
       if (buf.length > OUTPUT_KEEP) buf = buf.subarray(buf.length - OUTPUT_KEEP);
       receipt.output = buf.toString('utf8');
@@ -73,8 +76,15 @@ export function runArgv(contract, values, { cwd = process.cwd(), timeoutMs = DEF
     child.stdout.on('data', take);
     child.stderr.on('data', take);
     child.once('error', (e) => finish({ error: String(e?.code ?? e?.message ?? e) }));
-    child.once('close', (code, signal) => finish({ exit_code: code, signal: signal ?? null }));
-    if (timeoutMs > 0) timer = setTimeout(() => { try { child.kill('SIGKILL'); } catch {} finish({ error: 'timeout' }); }, timeoutMs);
+    child.once('close', (code, signal) => finish(timedOut ? { error: 'timeout' } : { exit_code: code, signal: signal ?? null }));
+    // Timeout: kill, then report once the process is gone — until then it still holds its working directory (on Windows
+    // the folder cannot be removed). 'exit' rather than 'close': a grandchild may keep the pipes open. Not forever: 5 s.
+    if (timeoutMs > 0) timer = setTimeout(() => {
+      timedOut = true;
+      child.once('exit', () => finish({ error: 'timeout' }));
+      giveUp = setTimeout(() => finish({ error: 'timeout' }), 5000);
+      try { child.kill('SIGKILL'); } catch {}
+    }, timeoutMs);
   });
 }
 

@@ -161,7 +161,7 @@ test('run and attest: the receipt holds what ran; the attester recomputes it fro
     // a run that outlives its timeout is stopped
     const slow = (await runArgv(readContract(checkConcept(parseChecks(check('slow', `node -e "setTimeout(() => {}, 60000)"`))[0])), {}, { cwd: dir, timeoutMs: 300 })).receipt;
     assert.equal(slow.error, 'timeout');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 
 test('flightwake check: list, run, attest; exit codes; nothing written unless --receipt', async () => {
@@ -226,7 +226,7 @@ test('flightwake check: list, run, attest; exit codes; nothing written unless --
     const stale = await run('attest', 'still-broken', '--receipt=r.json', '--json');
     assert.equal(stale.code, 1);
     assert.equal(JSON.parse(stale.out).verdict.code, 'command');
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 
 test('flightwake check run: in a git repo the receipt names the commit, uncommitted changes and whether CHECKS.md is committed', async () => {
@@ -254,7 +254,7 @@ test('flightwake check run: in a git repo the receipt names the commit, uncommit
     assert.equal((await run('attest', 'says-hello', '--receipt=r.json')).code, 0); // without --at-head the commit is reported, not required
     writeFileSync(join(dir, ...CHECKS_REL.split('/')), `${CHECKS}\n`);
     assert.match((await run('run', 'says-hello')).out, /CHECKS\.md has uncommitted changes — the command may have been edited in this session/);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
 
 const TRAPS = [
@@ -355,5 +355,5 @@ test('traps export with CHECKS.md: the bundle runs on its own — its executor a
     writeFileSync(join(okf, 'computations', 'mine.md'), '---\ntype: Attested Computation\n---\n');
     assert.equal((await run('export', '--okf=okf')).code, 1);
     assert.equal(existsSync(join(okf, 'computations', 'mine.md')), true);
-  } finally { rmSync(dir, { recursive: true, force: true }); }
+  } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }); }
 });
