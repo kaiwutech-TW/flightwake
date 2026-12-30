@@ -16,8 +16,9 @@
 
 ### R1 發 0.20.0
 - [x] smoke 全綠(含 setup 新題目;71fa307 時 56 節、102 ok)
-- [ ] push(main 上 7 個以上 commit)→ Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效
-- [ ] 版本 0.20.0、CHANGELOG 收版 → GitHub Release(觸發 `release.yml`:smoke 綠了才 npm publish)。**發佈前問 Kai。**
+- [x] push(2026-12-30,到 `bc694a1`)
+- [ ] Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效(Kai,網頁操作)
+- [x] 版本 0.20.0、CHANGELOG 收版 → GitHub Release(觸發 `release.yml`:smoke 綠了才 npm publish)。2026-12-30 發佈(Kai 當天放行)。
   - 2026-12-30:Kai 說「把 OKF 那三項並進 0.20.0,做完直接發佈」。三項(`CHECKS.md` 與 `check`、`resource`、`log.md`)已做完,CHANGELOG 已收成 `[0.20.0] — 2026-12-30`([[261230-okf-checks-resource-log]])。
   - 2026-12-15:版本號已在本機改成 0.20.0(mod 0.6.0),CHANGELOG 還沒收版、沒有 push、沒有發佈。Kai 本機 `~/orca` 下 33 個 repo、測試 repo 與全域安裝已用這份 checkout 升到 0.20.0——之後到發佈前若再改 skill 或 hook,見 TRAPS `unreleased-changes-hide-behind-same-version`。
 
@@ -43,7 +44,8 @@
 
 ### R6 平台
 - [x] `engines` 改 `>=22`,doctor 的 Node 版本檢查同步
-- [ ] CI 加 `windows-latest`(已寫進 ci.yml,push 後才知道結果):跑 R5 的 `node --test`(smoke 是 bash,不在 Windows 跑);發現的 Windows 問題修掉或寫進文件
+- [x] CI 加 `windows-latest`:跑 R5 的 `node --test`(smoke 是 bash,不在 Windows 跑);發現的 Windows 問題修掉或寫進文件
+  - 2026-12-30 第一次跑:Node 22 與 24 都過。過程中修了兩處——測試指令的寫法(Node 22、24 不接受資料夾)與 `check` 逾時後太早回報(Windows 清不掉暫存資料夾);見 [[261230-okf-checks-resource-log]]。
 
 ### R7 TRAPS 觸發紀錄不限 mod
 - [x] 不裝 mod 的 `trap-check` hook(Claude Code、Codex)也記觸發:做法是 `traps stats` 直接讀 hook 已在寫的 `<base>/hints` 紀錄(每 session 每條一次),與 mod 的 trips 依 session 合併;不另開寫入路徑

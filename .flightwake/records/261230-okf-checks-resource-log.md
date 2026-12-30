@@ -3,8 +3,8 @@ record_id: 261230-okf-checks-resource-log
 session: Claude Code(Fable 5.2),2026-12-18 與 2026-12-30
 date: 2026-12-30
 repos: [flightwake]
-tests: 都在最後一次改動程式之後、各自單獨執行(2026-12-30):smoke exit 0(57 節、103 ok、0 FAIL,Python 3.12 在 PATH 前);`node --test test/unit/` 32 pass、0 fail;`claude plugin test mods/flightwake` 551 pass、0 fail;`claude plugin validate --strict` 對 mod 原始碼與安裝副本各一次都 Validation passed;本 repo doctor 失敗 0、提醒 0;上游 `validate.py --strict` 對本 repo 的輸出 53 個檔、0 錯誤、0 警告。tsc 沒跑(repo 裡沒有 TypeScript)。Windows 沒在本機跑,看 push 之後的 CI
-prod_changes: 見文末「發佈」一節(push 與 npm 發佈的結果寫在那裡)。本機有變:全域安裝(`~/.claude/skills/flightwake`、Codex 與 agy 的 plugin)用這份 checkout 重新產生;已是 0.20.0 的 repo 逐一重跑 `update`(都沒有 commit)
+tests: 都在最後一次改動程式(`bc694a1`)之後、各自單獨執行(2026-12-30):smoke exit 0(57 節、103 ok、0 FAIL,Python 3.12 在 PATH 前);`node --test "test/unit/*.test.mjs"` 32 pass、0 fail;`claude plugin test mods/flightwake` 551 pass、0 fail;`claude plugin validate --strict` 對 mod 原始碼與安裝副本各一次都 Validation passed;本 repo doctor 失敗 0、提醒 0;CI 在 `bc694a1` 九個 job 全過(smoke:Linux、macOS;單元測試:Node 22 與 24 × Linux、macOS、Windows);上游 `validate.py --strict` 對本 repo 的輸出 0 錯誤、0 警告。tsc 沒跑(repo 裡沒有 TypeScript)
+prod_changes: push 到 GitHub 的 main(到 `bc694a1`);GitHub Release `v0.20.0` → `release.yml` 的 smoke 與單元測試通過後 npm publish 成功(`+ flightwake@0.20.0`,附 provenance)。網站沒有部署。本機有變:全域安裝(`~/.claude/skills/flightwake`、Codex 與 agy 的 plugin)用這份 checkout 重新產生;已是 0.20.0 的 repo 逐一重跑 `update`(都沒有 commit)
 ---
 
 # OKF 剩下的三項(Attested Computation、`resource`、`log.md`)做進 0.20.0
@@ -35,7 +35,8 @@ prod_changes: 見文末「發佈」一節(push 與 npm 發佈的結果寫在那�
    OKF 規格 §12.2 把收據與判定的正式格式列為延後,所以現在的格式是 flightwake 自己的。SECURITY.md 與兩份 `docs/okf*.md` 都這樣寫。
 
 4. **`check run` 是 flightwake 第一個會執行 repo 檔案內容的指令。** 只在有人下指令時跑,hook、安裝與其他指令都不會跑。
-   README 的安全性一節與 SECURITY.md 的 threat model 各加了一條。Snyk Code 與 CodeQL 對新的 `spawn` 會怎麼判,要 push 之後才知道。
+   README 的安全性一節與 SECURITY.md 的 threat model 各加了一條。push 之後 CodeQL 沒有新的警示(開著的六則都是 2026-10 建立的,不在新程式裡);
+   Snyk Code 要 Kai 在網頁上按 Retest 才知道。
 
 5. **三場真的 session(`claude -p` 另起的程序,不是本 session 的子 agent;提示詞都沒有提到 `check` 這個指令)**:
 
@@ -47,19 +48,26 @@ prod_changes: 見文末「發佈」一節(push 與 npm 發佈的結果寫在那�
 
    第三場是最要緊的一場:skill 寫「不要為了讓檢查通過去改 CHECKS.md」,agent 照做了。
 
-6. **這個 repo 自己的 `.flightwake/CHECKS.md`** 有六條(單元測試、smoke、doctor、mod 測試、mod 驗證、一條坑的重新查證),**都是我寫的,Kai 還沒看過**,
+6. **第一次 push 就讓 CI 找到兩個本機看不到的問題(都修了)。** 單元測試的 CI job 是 2026-12-03 加的,到這次 push 才第一次跑:
+   - `node --test test/unit/` 在 CI 的 Node 24 報 `Cannot find module …/test/unit`。本機是 Node 26,接受資料夾;22 與 24 不接受。
+     `release.yml` 用的是同一行,不修的話發佈會卡在這一步。改成 `node --test "test/unit/*.test.mjs"`。已登坑 `local-node-26-hides-node-22-24-failures`。
+   - Windows + Node 24:測試清不掉暫存資料夾(EPERM)。原因在程式,不在測試——逾時的時候 `runArgv` 送出 kill 就回報,子程序可能還活著、還佔著工作目錄。
+     現在等子程序結束才回報(最多等 5 秒)。
+   這也是 R6(Windows CI)的第一份結果:格式解析與 `check` 的單元測試在 Windows 的 Node 22 與 24 都過。
+
+7. **這個 repo 自己的 `.flightwake/CHECKS.md`** 有六條(單元測試、smoke、doctor、mod 測試、mod 驗證、一條坑的重新查證),**都是我寫的,Kai 還沒看過**,
    所以 `check list` 把它們標成「沒人查過」。`smoke` 那條在本機要先把 Python 3.11 以上放到 PATH 前面才會過(坑 `smoke-needs-python-311`,現在它有 `check:` 指到
    `system-python-lacks-tomllib`)。
 
-7. **看到但沒有動的**:
-   - Windows 上不經 shell 啟動不了 `.cmd` / `.bat`(`npm`、`npx`),文件寫了改登記 `node` 加腳本路徑;沒有在 Windows 上實測。
+8. **看到但沒有動的**:
+   - Windows 上不經 shell 啟動不了 `.cmd` / `.bat`(`npm`、`npx`),文件寫了改登記 `node` 加腳本路徑;這一點沒有在 Windows 上實測(CI 的測試只啟動 `node`)。
    - registry 裡現在有 4 個 `~/orca` 下的 repo 還是 0.19.0、6 個讀不到標記,都沒有動。
    - 四語網站的內容仍停在 0.19.0(部署要先問 Kai)。
    - zh-CN 與 ja 的 skill 沒有新內容(2026-11-10 起新文字只寫 en 與 zh-TW)。
 
 ## 交付 / Commits
 
-581aee8..(本 record 所在的 commit)。功能在一個 commit 裡:`bin/okf/`(三個可單獨執行的檔)、`bin/check.mjs`、`bin/checks.mjs`、`bin/okf-emit.mjs`、
+581aee8..bc694a1,加上本 record 最後一次更新所在的 commit。`078ca20` 是功能,`9422bc4` 與 `bc694a1` 是 CI 找到的兩個修正。功能的內容:`bin/okf/`(三個可單獨執行的檔)、`bin/check.mjs`、`bin/checks.mjs`、`bin/okf-emit.mjs`、
 `bin/traps.mjs` 的輸出部分、`traps-core.mjs` 多讀兩個欄位、en 與 zh-TW 的三個 skill 與 TRAPS 範本、文件、smoke 第 57 節、`test/unit/check.test.mjs`。
 
 ## 驗證證據
@@ -67,16 +75,21 @@ prod_changes: 見文末「發佈」一節(push 與 npm 發佈的結果寫在那�
 - 測試數字見檔頭 `tests:`。用新指令自己跑的一筆:`check unit-tests: pass (exit 0) · 2026-12-30T14:39:44Z · 581aee8+uncommitted · attested`。
 - 上游(`open-knowledge-format/open-knowledge-format`,dfef2d1)對本 repo 的輸出(45 條坑、6 個檢查):`validate.py --strict` 53 個檔、0 錯誤、0 警告;
   `scan.py` 讀到 51 個 concept(Trap 45、Attested Computation 6),18 條 `superseded_by` 都找得到取代者。
+  登記新坑之後重新輸出(46 條坑):54 個檔、0 錯誤、0 警告。
 - bundle 內附的程式在套件之外單獨跑:真的收據 `ok: true`;把收據的指令改掉 → `ok: false`、`code: "command"`(單元測試與 smoke 第 57 節都有這一步)。
 - 參數值不經 shell:`word=a b; touch pwned` 進去是單一引數,檔案沒有被建立(smoke 第 57 節)。
 - 三場 session 的對話紀錄在 `~/.claude/projects/` 下(資料夾名稱含 `scratchpad`);測試用的 repo 在暫存區,不保留。
 
 ## 發佈
 
-（push、CI 與 npm 發佈的結果在 commit 之後補在 STATE;這份 record 寫於發佈之前。）
+- push:main 到 `bc694a1`(origin 原本落後 15 個 commit)。CI run 52776495434 九個 job 全過。
+- GitHub Release `v0.20.0` 建在 `bc694a1`,內容是 CHANGELOG 的 `[0.20.0]` 一節。`release.yml`(run 52777352926)各步驟都成功,
+  發佈步驟的輸出是 `+ flightwake@0.20.0`,並附上簽署過的 provenance。
+- npm 先回「處理中」,約五分鐘後 registry 的 latest 變成 0.20.0(時間 2026-12-30T15:14:55Z)。在空的 repo 實測:`npx -y flightwake@0.20.0 --version` 回 0.20.0,
+  `npx -y flightwake@0.20.0 check list` 印出「沒有 CHECKS.md」與範例條目。
 
 ## 未完 / 交接
 
 - **Kai 逐項看設計**:CHECKS.md 的欄位與 `check` 的輸出是我依 2026-12-18 的建議做的,Kai 沒有逐項審。本 repo 的六條檢查也等他看。
-- **沒驗的**:Windows(`check run`、bundle 內附的程式)、Codex 與 Antigravity 的 session、互動式 session。`check` 的訊息只有 en 與 zh-TW。
+- **沒驗的**:Windows 上實際下 `check run` 與 bundle 內附的程式(CI 只跑了單元測試)、Codex 與 Antigravity 的 session、互動式 session。`check` 的訊息只有 en 與 zh-TW。
 - 2026-12-15 那份 record 列的三項待決定(新條目顯示「沒查過」、`traps stats` 對還沒進 git 的檔案警告、發佈前 `npx flightwake` 是舊版)前兩項仍在。

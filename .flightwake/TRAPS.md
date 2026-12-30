@@ -5,6 +5,34 @@
 # 坑 Registry
 
 ---
+name: local-node-26-hides-node-22-24-failures
+type: env-gap
+status: active
+confidence: confirmed
+tags: [node, ci, test, release]
+discovered: 2026-12-30
+commands: ["node --test"]
+paths: [".github/workflows/ci.yml", ".github/workflows/release.yml"]
+retire_when: "本機有辦法用 Node 22 或 24 跑測試,或 `engines` 的下限升到本機的版本時"
+generated: { by: "claude-code/fable-5.2", at: "2026-12-30T15:08:17Z" }
+---
+
+**症狀**:`node --test test/unit/` 在本機一直通過,第一次在 CI(Node 24)跑就失敗:
+
+```
+Error: Cannot find module '/Users/runner/work/flightwake/flightwake/test/unit'
+✖ test/unit
+```
+
+**根因**:本機的 Node 是 26,套件宣稱支援的是 22 以上(`package.json` 的 `engines`),而 22 與 24 只有 CI 在跑。Node 22 與 24 的 `--test` 把位置參數當成檔案或樣式,
+不接受資料夾;本機的 26 接受。所以本機的測試結果只能證明 Node 26——三份 record(2026-12-03、兩份 2026-12-15)都把這行指令列為通過的證據,
+它在支援的版本上其實一次都沒跑過。同一次 CI 還找到另一個只在 Windows 出現的問題(逾時後子程序還佔著工作目錄),本機同樣看不到。
+**解法**:指令寫成加引號的樣式,交給 node 自己展開:`node --test "test/unit/*.test.mjs"`(ci.yml、release.yml、本 repo 的 CHECKS.md 都已改)。
+給使用者看的範例與 skill 文字裡,不要寫只在新版 Node 才成立的用法;改到 CI 設定或測試指令時,以 push 之後的 CI 結果為準,不以本機為準。
+**佐證**:CI run 52774431417(資料夾寫法,Node 24 的 macOS job 失敗,其餘被取消)→ 只改寫法之後 run 52775334741 與 52776495434:
+Node 22 與 24 在 Linux、macOS、Windows 的六個 job 都通過;本機 Node v26.12.1 兩種寫法都通過。record [[261230-okf-checks-resource-log]]。
+
+---
 name: unreleased-changes-hide-behind-same-version
 type: gotcha
 status: active
