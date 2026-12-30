@@ -8,6 +8,8 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-30
+
 ### Fixed
 - `/fw-trap` (en, zh-TW) skipped `npx flightwake traps rules` in a `--global` repo: it told the agent to look for
   `flightwake-state-check` in `.agents/hooks.json`, a file a `--global` repo does not have, so Antigravity never got the rule
@@ -51,6 +53,29 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
   `x-flightwake-*`. Nothing is invented: an entry without `verified` gets none, and no time is added. Frontmatter you add
   to the exported `index.md` (a `license`, a title) is kept on the next export. The folder must be new, empty or an
   earlier export. Checked with the OKF repository's own `validate.py` and `scan.py`. See `docs/okf.md`.
+- **`.flightwake/CHECKS.md` and `npx flightwake check`: OKF's Attested Computations** (experimental, outside the 1.0
+  promise). An optional registry, in the same entry shape as TRAPS.md, of the commands a repo sanctions for checking itself
+  — its tests, a re-check of a trap. `check run <name>` starts the entry's one command and reports pass or fail, the commit
+  it ran at, whether anything was uncommitted, whether `CHECKS.md` itself has uncommitted changes, who has looked at the
+  definition, and one line to copy into a record; `check attest` checks a saved receipt against the file; `check list`
+  shows the entries and why one cannot be run. The command is started directly, never through a shell (`runtime: argv`):
+  pipes, `&&`, redirects, `$VAR`, globs and `~` are refused rather than passed through, and a `${name}` parameter becomes
+  exactly one argument. `expect: { exit, output }` says what a pass looks like, so a re-check of a trap can pass on a
+  non-zero exit. The attester compares what ran with what the file says; it cannot tell a hand-written receipt from a real
+  run, and the docs say so. `check run` is the only flightwake command that runs something written in a repo file, and only
+  when typed — no hook or install step does. Nothing is written unless `--receipt=<file>` names a file. The file is not
+  installed; create it when there is a command worth listing (`check list` prints a starter entry).
+- **TRAPS entries: `resource` and `check`** (optional, experimental). `resource: "https://…"` is OKF's URI of the one
+  outside thing a trap is about; `check: <name>` names the CHECKS.md entry that re-checks it. `traps stats` flags a
+  `resource` that is not a URI and a `check` that matches no entry (`--json`: `resource`, `check` per entry). `/fw-trap`,
+  `/fw-record`, `/fw-coldstart` and the TRAPS template (en, zh-TW) mention them: after an attested pass, `/fw-trap` adds
+  `verified: { by: "process:flightwake-check", … }`, and `/fw-record` takes its test evidence from `check run`.
+- **`traps export --okf` writes more of OKF**: a `log.md` built only from the dates the entries carry (`discovered`,
+  `generated.at`, each `verified`) — never from git history or the clock, so the same files still give the same bundle;
+  `resource`; and, with a CHECKS.md, one `computations/<name>.md` per check (`type: Attested Computation`) plus
+  `references/flightwake/`, the executor and the attester as three dependency-free `.mjs` files that run from the bundle
+  alone. A trap with a `check` links to its computation. The folder check now covers the new folders the same way: only
+  files an export wrote are replaced or removed.
 - **The obligation block gets two lines** (en, zh-TW): when a `.flightwake` record or an instruction file contradicts the
   current code, follow the code, tell the user, and fix or supersede the record; and pitfalls go through `/fw-trap`, not
   into instruction files through `/learn` or similar tools. `/fw-coldstart` has the same rule as a red line.
@@ -577,7 +602,9 @@ First public release. ✈️
 
 Initial npm publish; superseded within the day by 0.7.2.
 
-[Unreleased]: https://github.com/kaiwutech-TW/flightwake/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/kaiwutech-TW/flightwake/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/kaiwutech-TW/flightwake/releases/tag/v0.20.0
+[0.19.0]: https://github.com/kaiwutech-TW/flightwake/releases/tag/v0.19.0
 [0.18.0]: https://github.com/kaiwutech-TW/flightwake/releases/tag/v0.18.0
 [0.17.0]: https://github.com/kaiwutech-TW/flightwake/releases/tag/v0.17.0
 [0.16.0]: https://github.com/kaiwutech-TW/flightwake/releases/tag/v0.16.0

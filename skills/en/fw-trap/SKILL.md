@@ -80,6 +80,12 @@ EOF
      date is known (an announced vendor change, a scheduled migration); never make one up. A condition rather than a date goes in `retire_when`.
    - `sources: [{ id: "docs", resource: "https://…", title: "…" }]` — outside material the entry derives from; cite one in the body
      as `[^docs]`. The evidence line stays as it is; do not copy it here.
+   - `resource: "https://…"` — the one outside thing the trap is about (a vendor's API, a tool), as a URI. Most traps have none: files in
+     this repo go in `paths`, and material the entry relies on goes in `sources`.
+   - `check: <name>` (experimental) — the `.flightwake/CHECKS.md` entry whose command re-checks this trap, when there is one; a pass means
+     the trap still holds. When `npx flightwake check run <name>` reports a pass and `attested: yes` in this session, add
+     `verified: { by: "process:flightwake-check", at: "<the time on its record line>" }`. Adding or changing a CHECKS.md entry decides
+     what counts as checked: do it only when the user asks or agrees.
    An actor is `<tool>/<model>` for an agent (`claude-code/opus-5.5`, `codex/gpt-5.5` — you, as you are running now) or `human:<id>` for a
    person, with no spaces. **Write `human:` only when that person told you, in this session, that they checked it themselves** — a
    re-check you did is yours. A time is a full UTC date-time (`date -u +%Y-%m-%dT%H:%M:%SZ`).

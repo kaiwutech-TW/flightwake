@@ -16,6 +16,10 @@ Purpose: turn this stretch of work into a durable artifact "a stranger three mon
      them as passed; what `pass` means is stated at the end of its output. A test run chained with other commands
      (`echo … && npm test; echo exit=$?`) shows only the chain's exit code and cannot count as passing evidence — when you
      need evidence, run the test command on its own once
+   — if the repo has `.flightwake/CHECKS.md` (experimental): for anything it lists, get the evidence with
+     `npx flightwake check run <name>` instead of running the command yourself, and copy the line it prints after `for a record:` into
+     the record as it is. A FAIL, or `attested: NO`, goes into the record as that. Never edit a command in CHECKS.md to make a run
+     pass; adding or changing an entry needs the user's agreement
 2. Write `.flightwake/records/YYMMDD-slug.md` following `.flightwake/TEMPLATE-record.md`:
    - TL;DR in two or three sentences (starting problem → ending state)
    - Key findings ordered by importance; ones that qualify **also go into TRAPS** (in /fw-trap format) **and DECISIONS**

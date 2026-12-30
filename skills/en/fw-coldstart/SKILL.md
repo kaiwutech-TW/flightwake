@@ -37,7 +37,8 @@ Purpose: before touching any file, recover to a "safe takeover" state with the m
    — in both, **skip entries marked superseded** (they are history; when old and new conflict, trust active / the newer date);
      a superseded TRAPS entry with `superseded_by: <name>` has a replacement — read that entry instead
    — a TRAPS entry past its `stale_after` date (the trap hint marks it `stale since …`; `npx flightwake traps stats` lists them) is due
-     for a re-check: treat it as a lead until you have checked it, then add a `verified` item and move or remove `stale_after` (/fw-trap)
+     for a re-check: treat it as a lead until you have checked it, then add a `verified` item and move or remove `stale_after` (/fw-trap).
+     An entry with `check: <name>` has a ready re-check: `npx flightwake check run <name>` (experimental)
    — for TRAPS entries, **check `confidence` first**: only `confirmed` may be treated as a rule; `probable`/`suspected`/
      legacy entries without the field are **leads, not facts** — and must **never** be used to argue "doing it this way is safe"
      (a wrong safety call hits prod and your users directly). To proceed on one, verify it yourself first, then write the result

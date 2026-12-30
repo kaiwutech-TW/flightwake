@@ -14,6 +14,9 @@ description: flightwake 收尾記錄 — 寫飛行紀錄並更新 STATE。Use wh
    — 本 session 有 `/fw-log`(Claude Code mod)時先跑它,以它的輸出作為 record 的 `tests:` 證據與變更清單的依據。標成「未知」(unknown)
      的項目是它無法證明的——自己判斷(重跑,或照實寫成未證實),不可算成通過;「通過」(pass)的意義以它輸出結尾的說明為準。和其他指令串在一起跑的測試(`echo … && npm test; echo exit=$?`)
      只看得到整串的退出碼,不能當成通過的證據——需要留證據時,請把測試指令單獨執行一次
+   — repo 有 `.flightwake/CHECKS.md` 時(實驗性):它列出的項目,用 `npx flightwake check run <名稱>` 取得證據,不要自己另外下那行指令;
+     把它印在「寫進紀錄用:」後面的那一行原樣寫進 record。沒通過、或「檢查程式:不合格」,就照實寫。絕不為了讓它通過而改 CHECKS.md 裡的指令;
+     新增或改動條目要先得到使用者同意
 2. 依 `.flightwake/TEMPLATE-record.md` 寫 `.flightwake/records/YYMMDD-slug.md`:
    - TL;DR 兩三句(起點問題 → 終點狀態)
    - 關鍵發現按重要性排序;夠格的**同步登進 TRAPS**(用 /fw-trap 格式)**與 DECISIONS**

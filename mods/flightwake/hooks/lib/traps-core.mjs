@@ -28,6 +28,8 @@
 //   verified: [{ by: "human:ada", at: "2026-12-16T02:00:00Z" }]             each re-check that the entry still holds
 //   stale_after: "2027-03-01"                                               re-check on or after this instant
 //   sources: [{ id: "docs", resource: "https://…", title: "…" }]            what the entry derives from
+//   resource: "https://…"                                                   the one outside thing the entry is about (OKF §4.1)
+//   check: <name>                                                           the `.flightwake/CHECKS.md` entry that re-checks it
 // Each may be a one-line flow value or an indented block (readField). An event without `by` and `at`, a source
 // without `resource`, a `generated` without `by`: ignored, and named in the entry's `ignored` list.
 
@@ -252,6 +254,8 @@ export function parseTraps(text) {
       tags: parseInlineList(fm.tags),
       discovered: fm.discovered ?? '',
       supersededBy: (fm.superseded_by ?? '').replace(/^\[\[|\]\]$/g, '').trim(),
+      resource: isBlank(fm.resource) ? '' : fm.resource,
+      check: (fm.check ?? '').replace(/^\[\[|\]\]$/g, '').trim(),
       retireWhen: fm.retire_when ?? '',
       generated,
       verified,
@@ -263,6 +267,7 @@ export function parseTraps(text) {
       commands: parseInlineList(fm.commands),
       labelled: body.split(/\r?\n/).filter((l) => /^\*\*[^*]+\*\*/.test(l.trim())).map((l) => l.trim()),
       body,
+      frontmatter: fmText,
       version: contentHash(`${fmText}\n${body}`),
     });
   }

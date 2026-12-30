@@ -20,6 +20,10 @@ export type TrapEntry = {
   discovered: string
   /** `superseded_by`: the name of the entry that replaces this one ('' when not given). */
   supersededBy: string
+  /** `resource`: the URI of the one outside thing the entry is about, as written ('' when not given). */
+  resource: string
+  /** `check`: the name of the CHECKS.md entry that re-checks this one ('' when not given). */
+  check: string
   /** `retire_when`: when the entry can be marked superseded ('' when not given). */
   retireWhen: string
   /** `generated`: who wrote the current text and when it last really changed (`at` may be ''); null when absent or without `by`. */
@@ -39,6 +43,8 @@ export type TrapEntry = {
   /** The body's bold-labelled lines in order (template: symptom, root cause, fix/workaround, evidence). */
   labelled: string[]
   body: string
+  /** The frontmatter block as written, for callers that read fields this core does not model. */
+  frontmatter: string
   /** Content version of the whole entry (frontmatter + body): dedup key part, so an edited entry can hint again. */
   version: string
 }

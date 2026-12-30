@@ -185,7 +185,7 @@ const OKF_TRAPS = [
 
 test('OKF export: one concept per entry, OKF 0.3 fields, flightwake fields under x-flightwake-*, nothing invented', () => {
   const files = planOkfExport(parseTraps(OKF_TRAPS), { repo: 'shop-api', M: (m) => m.en });
-  assert.deepEqual([...files.keys()].sort(), ['index.md', 'traps/new-trap.md', 'traps/old-trap.md', 'traps/retired-trap.md']);
+  assert.deepEqual([...files.keys()].sort(), ['index.md', 'log.md', 'traps/new-trap.md', 'traps/old-trap.md', 'traps/retired-trap.md']);
   const fm = (rel) => parseFlatYaml(/^---\n([\s\S]*?)\n---\n/.exec(files.get(rel))[1]);
   const idx = fm('index.md');
   assert.equal(idx.okf_version, '0.3');
@@ -231,13 +231,13 @@ test('traps export: writes, is idempotent, removes a stale concept, refuses a fo
     assert.equal(existsSync(join(dir, 'okf')), false);
     const first = await run('--okf=okf');
     assert.equal(first.code, 0);
-    assert.match(first.out, /3 entries → okf .*wrote 4, removed 0, 0 already up to date/);
+    assert.match(first.out, /3 entries → okf .*wrote 5, removed 0, 0 already up to date/);
     assert.deepEqual(readdirSync(join(dir, 'okf', 'traps')).sort(), ['new-trap.md', 'old-trap.md', 'retired-trap.md']);
     writeFileSync(join(dir, 'okf', '.DS_Store'), 'x'); // dot files are not part of a bundle: ignored
-    assert.match((await run('--okf=okf')).out, /wrote 0, removed 0, 4 already up to date/);
+    assert.match((await run('--okf=okf')).out, /wrote 0, removed 0, 5 already up to date/);
     writeFileSync(traps, OKF_TRAPS.replace(/---\nname: retired-trap[\s\S]*$/, ''));
     const second = await run('--okf=okf');
-    assert.match(second.out, /2 entries → okf .*wrote 1, removed 1, 2 already up to date/);
+    assert.match(second.out, /2 entries → okf .*wrote 1, removed 1, 3 already up to date/);
     assert.equal(existsSync(join(dir, 'okf', 'traps', 'retired-trap.md')), false);
     // a file of someone else's in the folder: nothing is written or removed
     writeFileSync(join(dir, 'okf', 'traps', 'mine.md'), '---\ntype: Note\n---\nmine\n');
@@ -418,7 +418,7 @@ test('traps export keeps a license added to index.md; the trap check marks a sta
     const index = join(dir, 'okf', 'index.md');
     writeFileSync(index, readFileSync(index, 'utf8').replace('\n---\n', '\nlicense: CC-BY-4.0\n---\n'));
     const again = await run('--okf=okf');
-    assert.match(again.out, /wrote 0, removed 0, 5 already up to date/);
+    assert.match(again.out, /wrote 0, removed 0, 6 already up to date/);
     assert.match(readFileSync(index, 'utf8'), /^license: CC-BY-4\.0$/m);
     // the plain hook, as installed: its core next to it
     copyFileSync(join(ROOT, 'hooks', 'trap-check.mjs'), join(dir, '.flightwake', 'hooks', 'trap-check.mjs'));

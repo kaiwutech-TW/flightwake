@@ -27,6 +27,8 @@ commands: []       # optional: commands this trap is about, as prefixes — e.g.
 # verified: [{ by: "human:<id>", at: "YYYY-MM-DDTHH:MM:SSZ" }]   one item per re-check that the entry still holds
 # stale_after: "YYYY-MM-DD"   due for a re-check on or after this day — only when a real date is known
 # sources: [{ id: "docs", resource: "https://…", title: "…" }]   what the entry derives from; cite it in the body as [^docs]
+# resource: "https://…"   the one outside thing the entry is about (a vendor API, a tool) — most entries have none
+# check: <name>   the .flightwake/CHECKS.md entry that re-checks it (experimental; `npx flightwake check run <name>`)
 ---
 
 **Symptom**: {{What you saw (error message / weird behavior) — this field is always fact; paste the error verbatim}}

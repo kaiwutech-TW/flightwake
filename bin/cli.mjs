@@ -30,6 +30,7 @@ import {
   detectLocale, detectOrcaSource, addonStatus, printAddonNotice, printModNotes,
 } from './install.mjs';
 import { runDoctor, stateUnfilled } from './doctor.mjs';
+import { runCheck } from './check.mjs';
 import { runSetup, readlineIO, realContext } from './setup.mjs';
 
 const FW_SRC = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -37,7 +38,7 @@ const TARGET = process.cwd();
 const args = process.argv.slice(2);
 const cmd = args.find((a) => !a.startsWith('-')) ?? 'init';
 const VERSION = JSON.parse(readFileSync(join(FW_SRC, 'package.json'), 'utf8')).version;
-const COMMANDS = ['init', 'update', 'uninstall', 'roles', 'doctor', 'setup', 'fleet', 'traps', 'global'];
+const COMMANDS = ['init', 'update', 'uninstall', 'roles', 'doctor', 'setup', 'fleet', 'traps', 'check', 'global'];
 
 const log = (s) => console.log(s);
 /** Exit once stdout has drained: on a pipe stdout is asynchronous, and process.exit right after a large write (fleet /
@@ -111,6 +112,7 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
                                    init --global / update --global in a repo leaves its own copies out (runs anywhere)
   npx flightwake --version         print the installed version
   npx flightwake traps similar --name='<slug>' [--tags='…'] [--paths='…'] [--commands='…'] [--json] <<'EOF' … EOF | traps stats [--json] [--days=N] | traps forget [--dry-run] | traps rules [--dry-run] | traps export --okf=<dir> [--dry-run]
+  npx flightwake check list [--json] | check run <name> [param=value …] [--json] [--receipt=<file>] [--timeout=<seconds>] | check attest <name> --receipt=<file> [--value=pass|fail] [--at-head]
   Run at the target repo root.
   setup       interactive (needs a terminal): the language question starts on your terminal locale (LC_ALL / LC_MESSAGES / LANG);
               add-ons are one list with the recommended ones marked * (Enter keeps them, numbers pick exactly those, 0 = none);
@@ -144,7 +146,11 @@ if (!COMMANDS.includes(cmd) || args.includes('--help') || args.includes('-h')) {
               stats shows how many sessions tripped each active entry (Claude Code and Codex sessions), anchored vs unanchored,
               for compaction proposals; both read only. forget [--dry-run] removes this repo's entries from <base>/trips (other repos' kept);
               rules [--dry-run] writes .agents/rules/flightwake-trap-*.md (Antigravity model_decision rules) from the entries with paths;
-              export --okf=<dir> [--dry-run] writes TRAPS.md as an Open Knowledge Format v0.3 bundle (experimental; one way, regenerate after TRAPS.md changes)`);
+              export --okf=<dir> [--dry-run] writes TRAPS.md (and CHECKS.md, when there is one) as an Open Knowledge Format v0.3 bundle (experimental; one way, regenerate after they change)
+  check       experimental: .flightwake/CHECKS.md lists the commands this repo sanctions for checking itself (its tests, a re-check of a trap).
+              run starts one entry's command directly — no shell, so no pipes, &&, redirects or $VAR — and reports pass or fail, the commit it ran at,
+              and whether what ran is the command in the file; it is the only flightwake command that runs something written in a repo file, and only
+              when you type it. attest checks a saved receipt against the file. Nothing is written unless --receipt names a file`);
   process.exit([...COMMANDS, 'help'].includes(cmd) ? 0 : 1);
 }
 
@@ -161,6 +167,13 @@ if (cmd === 'traps') {
   let markerLang = null;
   try { markerLang = readMarkers(TARGET).find((m) => !m.orphanOrca)?.lang ?? null; } catch {}
   await exitAfterFlush(await runTraps({ args, lang: markerLang ?? 'en', cwd: TARGET }));
+}
+
+// ── check (bin/check.mjs): reads <cwd>/.flightwake/CHECKS.md; `check run` starts the one command an entry holds ──
+if (cmd === 'check') {
+  let markerLang = null;
+  try { markerLang = readMarkers(TARGET).find((m) => !m.orphanOrca)?.lang ?? null; } catch {}
+  await exitAfterFlush(await runCheck({ args, lang: markerLang ?? 'en', cwd: TARGET }));
 }
 
 const flagValue = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);

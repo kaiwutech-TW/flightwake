@@ -30,7 +30,8 @@ description: flightwake 冷啟動 — 接手一個 repo 前先恢復狀態。Use
    — 兩者都**跳過標 superseded 的條目**(它們只是歷史,新舊衝突時以 active/新日期為準);
      superseded 的 TRAPS 條目若有 `superseded_by: <名稱>`,代表有取代它的條目——改讀那一條
    — TRAPS 條目過了 `stale_after` 的日期(坑提示會標 `stale since …`;`npx flightwake traps stats` 會列出)就該重新查證:
-     查之前當線索看,查完加一筆 `verified`,再把 `stale_after` 往後移或拿掉(/fw-trap)
+     查之前當線索看,查完加一筆 `verified`,再把 `stale_after` 往後移或拿掉(/fw-trap)。
+     條目有 `check: <名稱>` 時,重查的方法是現成的:`npx flightwake check run <名稱>`(實驗性)
    — TRAPS 條目**先看 `confidence`**:只有 `confirmed` 能當行為準則;`probable`/`suspected`/
      未標此欄的舊條目一律當**線索**而非事實,尤其**不可**拿來論證「這樣做是安全的」
      (誤判安全會直接打到 prod 和使用者)。要據此放行就先自己驗一次,並把結果回寫升級該條

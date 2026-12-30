@@ -18,6 +18,7 @@
 - [x] smoke 全綠(含 setup 新題目;71fa307 時 56 節、102 ok)
 - [ ] push(main 上 7 個以上 commit)→ Snyk 的 Code analysis 按 Retest,確認 `.snyk` 生效
 - [ ] 版本 0.20.0、CHANGELOG 收版 → GitHub Release(觸發 `release.yml`:smoke 綠了才 npm publish)。**發佈前問 Kai。**
+  - 2026-12-30:Kai 說「把 OKF 那三項並進 0.20.0,做完直接發佈」。三項(`CHECKS.md` 與 `check`、`resource`、`log.md`)已做完,CHANGELOG 已收成 `[0.20.0] — 2026-12-30`([[261230-okf-checks-resource-log]])。
   - 2026-12-15:版本號已在本機改成 0.20.0(mod 0.6.0),CHANGELOG 還沒收版、沒有 push、沒有發佈。Kai 本機 `~/orca` 下 33 個 repo、測試 repo 與全域安裝已用這份 checkout 升到 0.20.0——之後到發佈前若再改 skill 或 hook,見 TRAPS `unreleased-changes-hide-behind-same-version`。
 
 ### R2 全域模式真 session 驗證(Kai 已同意在本機裝)

@@ -17,7 +17,7 @@ session 的 context window 遲早耗盡,長專案必然走偏。flightwake 是�
 | 預設 quick、滿足條件才升級 phase | 與 GSD 相反;速度差的主要來源 | — |
 | CONTEXT 停手前寫,不是開工前 | 接觸現實後的 scope 才是真的 | — |
 | 品質指標=冷啟動成本(<5 分鐘) | 文件數量與合規率都是代理指標,冷啟動是真目標 | — |
-| 知識條目借用 OKF 的形狀(frontmatter + 內文;0.3 起加 `superseded_by`,並可選填 0.2 的 `generated` / `verified` / `stale_after` / `sources`,逐版對照見 `docs/okf.zh-TW.md`);`[[連結]]` 來自 Claude 記憶檔,不是 OKF 慣例(0.3 §6.1 只認標準 Markdown 連結) | 與知識層工具同一種底層;Claude 記憶系統同形已驗證。不全面對齊的理由見 DECISIONS 2026-09-05、2026-12-13、2026-12-15 | OKF spec 大改時 |
+| 知識條目借用 OKF 的形狀(frontmatter + 內文;0.3 起加 `superseded_by`,並可選填 0.2 的 `generated` / `verified` / `stale_after` / `sources` 與 0.1 的 `resource`;0.2 的 Attested Computation 放在選用的 `CHECKS.md`;逐版對照見 `docs/okf.zh-TW.md`);`[[連結]]` 來自 Claude 記憶檔,不是 OKF 慣例(0.3 §6.1 只認標準 Markdown 連結) | 與知識層工具同一種底層;Claude 記憶系統同形已驗證。不全面對齊的理由見 DECISIONS 2026-09-05、2026-12-13、2026-12-15 | OKF spec 大改時 |
 | 純檔案、零執行期依賴 | Git 原生、無鎖定(OKF 同哲學);與 GSD .planning/ 並存 | — |
 | 單一 Node 安裝器(v0.2 移除 init.sh) | 雙安裝器實測漂移:.DS_Store 誤裝、worktree `.git` 檔誤判、`cp -n` exit code 跨平台不一致 | — |
 | Stop hook 做 STATE 過期檢查 | 收尾義務發生在 context 最枯竭、prompt 遵循最弱的時刻;可靠性必須來自 hook 這種硬防護 | 提醒過吵或過鈍時調 THRESHOLD(現為 3 commits) |

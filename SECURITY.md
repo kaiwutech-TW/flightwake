@@ -28,6 +28,12 @@ flightwake is a pure file-copying installer plus local git-query hooks; the atta
   anyone who can commit can change them, same as any repo-local hook/config; Claude Code asks the user
   to confirm when loading repo settings. The hooks use `execFileSync('git', …)` (no shell) for read-only
   queries and degrade silently on any error.
+- **One command starts a program named in a repo file**: `npx flightwake check run <name>` (experimental) starts the
+  single command that entry of `.flightwake/CHECKS.md` holds, with `spawn(…, { shell: false })`; a line with shell syntax
+  (`|`, `&&`, redirects, `$VAR`, globs, `~`) is refused, and a parameter value is always exactly one argument. It runs
+  only when typed: no hook, install step or other command runs a check. `CHECKS.md` is committed to git, so it has the
+  trust level of a `package.json` script. The attester (`check attest`) compares a receipt with the file; it does not
+  prove a run happened — a receipt can be written by hand.
 - **Release integrity**: published via npm Trusted Publishing with provenance attestation;
   verify with `npm audit signatures`.
 

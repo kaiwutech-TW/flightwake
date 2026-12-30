@@ -27,6 +27,8 @@ commands: []       # 選填:這個坑相關的指令前綴 — 例如 ["npm run 
 # verified: [{ by: "human:<代號>", at: "YYYY-MM-DDTHH:MM:SSZ" }]   每次重新查證這條仍成立,就加一筆
 # stale_after: "YYYY-MM-DD"   這天起該重新查證——只在真的知道日期時填
 # sources: [{ id: "docs", resource: "https://…", title: "…" }]   這條所依據的資料;內文用 [^docs] 引用
+# resource: "https://…"   這條所講的那一個外部東西(某廠商的 API、某個工具)——多數條目沒有
+# check: <名稱>   .flightwake/CHECKS.md 裡用來重查這條的條目(實驗性;`npx flightwake check run <名稱>`)
 ---
 
 **症狀**:{{看到什麼(錯誤訊息/怪行為)——這欄永遠是事實,錯誤訊息照貼}}

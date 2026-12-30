@@ -531,6 +531,7 @@ tags: [smoke, python, macos, test]
 discovered: 2026-10-05
 confidence: confirmed
 commands: ["bash test/smoke.sh"]
+check: system-python-lacks-tomllib
 ---
 
 **症狀**:`bash test/smoke.sh` 在 roles v2 節失敗:`ModuleNotFoundError: No module named 'tomllib'` → `❌ FAIL: TOML 應可解析且 escape 正確`。

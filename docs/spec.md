@@ -65,8 +65,9 @@ These work and get fixes, but may change or be removed in a minor version:
 - `fleet`, the side panel / fleet console, `spend` and the role guard in the Claude Code mod.
 - `roles` (`npx flightwake roles …`, `fw-roles`).
 - The Orca collaboration block (`--orca`).
-- The OKF provenance, trust and freshness fields in TRAPS entries (`generated`, `verified`, `stale_after`, `sources`), and
-  what `traps stats` and the trap hint say about them; `traps export --okf=<dir>` and the files it writes
+- The OKF fields in TRAPS entries (`generated`, `verified`, `stale_after`, `sources`, `resource`, `check`), and what
+  `traps stats` and the trap hint say about them; `.flightwake/CHECKS.md`, the `check` command (`list`, `run`, `attest`),
+  its `argv` runtime and the receipt and verdict it prints; `traps export --okf=<dir>` and the files it writes
   ([docs/okf.md](okf.md)). OKF itself is before 1.0. Entries that carry the fields stay readable: unknown fields are ignored.
 - The wording of every message, prompt and skill text (they are for people and agents, not for parsing).
 
@@ -79,5 +80,5 @@ These work and get fixes, but may change or be removed in a minor version:
 (區塊內歸 flightwake,區塊外歸你)、CLI 指令與旗標與退出碼、兩個 hook 的行為(Stop 在 STATE 落後 3 個以上 commit 或 green 卻沒有 tests 證據時提醒、不硬擋;PreToolUse 只提示不擋)、
 安裝的寫入範圍,以及 Claude Code、Codex、agy 三個平台(macOS、Linux,Node ≥ 22)。新增欄位或屬性可以在次版本出現,讀取端會忽略不認得的。
 
-**實驗性、不在承諾內**:Gemini CLI、mod 裡的 fleet/面板/spend/角色守門、`roles`、Orca 協作區塊、TRAPS 條目裡 OKF 的出處/查證/時效欄位(`generated`、`verified`、`stale_after`、`sources`)與 `traps export --okf`(OKF 本身還沒到 1.0;帶這些欄位的條目照樣讀得到),以及所有訊息與 skill 的文字。
+**實驗性、不在承諾內**:Gemini CLI、mod 裡的 fleet/面板/spend/角色守門、`roles`、Orca 協作區塊、TRAPS 條目裡 OKF 的欄位(`generated`、`verified`、`stale_after`、`sources`、`resource`、`check`)、`.flightwake/CHECKS.md` 與 `check` 指令(`list`、`run`、`attest`,含 `argv` 的執行規則、收據與判定的格式)、`traps export --okf`(OKF 本身還沒到 1.0;帶這些欄位的條目照樣讀得到),以及所有訊息與 skill 的文字。
 它們照常可用、會修問題,但次版本就可能改或拿掉。

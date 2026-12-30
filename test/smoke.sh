@@ -3154,5 +3154,30 @@ newrepo "$TMP/r56zh" >/dev/null
 node "$CLI" init --lang=zh-TW --agents=claude >/dev/null && grep -q '以程式碼為準' CLAUDE.md && grep -q '坑只走 `/fw-trap`' CLAUDE.md || fail "56 中文義務區塊也要有兩句"
 pass "56 義務區塊兩句(en/zh-TW)、traps stats 標出對不到檔案的錨點(repo 外的不判)、doctor 抓到壞掉的標記區塊"
 
+# 57. CHECKS.md 與 check 指令(實驗性):已安裝的 repo 裡 list / run / attest、不經 shell、輸出成 OKF 的 computations/
+newrepo "$TMP/r57" >/dev/null
+node "$CLI" init --agents=claude >/dev/null || fail "57 init 應成功"
+[ ! -e .flightwake/CHECKS.md ] || fail "57 安裝不應建立 CHECKS.md"
+out=$(node "$CLI" check list) || fail "57 沒有 CHECKS.md 時 check list 應退出 0"
+echo "$out" | grep -q 'No .flightwake/CHECKS.md here' && echo "$out" | grep -q '#### Computation' || fail "57 沒有 CHECKS.md 時要印出範例(out: $out)"
+F='```'
+printf '%s\n' '# Checks' '' '---' 'name: says-hi' 'runtime: argv' 'status: active' 'discovered: 2026-12-30' 'parameters:' '  - { name: word, type: string, required: true }' '---' 'Prints one word.' '' '#### Computation' '' "$F" 'node -e "console.log(process.argv[1])" ${word}' "$F" \
+  '' '---' 'name: piped' 'runtime: argv' 'status: active' '---' 'A pipeline.' '' '#### Computation' '' "$F" 'echo hi | cat' "$F" > .flightwake/CHECKS.md
+out=$(node "$CLI" check list) && echo "$out" | grep -q 'says-hi' && echo "$out" | grep -q 'cannot be run — `|` is shell syntax' || fail "57 check list(out: $out)"
+out=$(node "$CLI" check run says-hi 'word=a b; touch pwned' --receipt=r.json) || fail "57 check run 應通過(out: $out)"
+echo "$out" | grep -q 'says-hi: PASS (exit 0' && echo "$out" | grep -q 'attested:   yes' && echo "$out" | grep -q 'for a record: check says-hi: pass (exit 0)' || fail "57 check run 的輸出(out: $out)"
+[ ! -e pwned ] && grep -q '"a b; touch pwned"' r.json || fail "57 參數值應是單一引數、不經 shell"
+node "$CLI" check attest says-hi --receipt=r.json --value=pass >/dev/null || fail "57 check attest 應合格"
+rc=0; node "$CLI" check attest says-hi --receipt=r.json --value=fail >/dev/null || rc=$?; [ "$rc" -eq 1 ] || fail "57 結果對不上時 attest 應退出 1(rc=$rc)"
+rc=0; out=$(node "$CLI" check run piped) || rc=$?; [ "$rc" -eq 1 ] && echo "$out" | grep -q 'Nothing was run' || fail "57 有 shell 語法的條目不執行(rc=$rc: $out)"
+rc=0; node "$CLI" check run says-hi >/dev/null || rc=$?; [ "$rc" -eq 1 ] || fail "57 缺必填參數應退出 1"
+rc=0; node "$CLI" check bogus >/dev/null || rc=$?; [ "$rc" -eq 1 ] || fail "57 不認得的子指令應退出 1"
+node "$CLI" --help | grep -q 'check run <name>' || fail "57 --help 要列出 check"
+out=$(node "$CLI" traps export --okf=okf) || fail "57 traps export 應成功(out: $out)"
+[ -f okf/computations/says-hi.md ] && [ -f okf/references/flightwake/attest-argv.mjs ] && grep -q '^type: Attested Computation$' okf/computations/says-hi.md || fail "57 export 應寫出 computations 與 references($(ls okf))"
+( cd okf && node references/flightwake/run-argv.mjs computations/says-hi.md --cwd="$TMP/r57" word=bundle > "$TMP/r57-receipt.json" && node references/flightwake/attest-argv.mjs computations/says-hi.md "$TMP/r57-receipt.json" --value=pass >/dev/null ) || fail "57 bundle 內附的執行與檢查程式應能單獨跑"
+node "$CLI" doctor >/dev/null || fail "57 有 CHECKS.md 的 repo doctor 仍應通過($(node "$CLI" doctor 2>&1 | grep -E '✗|!'))"
+pass "57 check list / run / attest(不經 shell、參數是單一引數、shell 語法拒絕)、export 寫出 computations 與可單獨執行的 references"
+
 echo ""
 echo "✅ smoke 全過"

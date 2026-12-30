@@ -77,6 +77,12 @@ EOF
      不要自己編一個;是「條件」而不是日期的,寫在 `retire_when`。
    - `sources: [{ id: "docs", resource: "https://…", title: "…" }]`——這條所依據的外部資料;內文用 `[^docs]` 標出是哪一句。
      佐證欄照寫,不要重抄到這裡。
+   - `resource: "https://…"`——這條坑所講的那一個外部東西(某廠商的 API、某個工具),寫成 URI。多數坑沒有:本 repo 的檔案寫在 `paths`,
+     這條所依據的資料寫在 `sources`。
+   - `check: <名稱>`(實驗性)——`.flightwake/CHECKS.md` 裡用來重查這條坑的那個條目,有才寫;通過代表這條坑仍然成立。
+     本 session 裡 `npx flightwake check run <名稱>` 回報通過且「檢查程式:合格」時,加一筆
+     `verified: { by: "process:flightwake-check", at: "<它印在紀錄那一行的時間>" }`。新增或改動 CHECKS.md 的條目等於決定
+     「什麼算查過」:只在使用者要求或同意時才做。
    actor 的寫法:agent 寫 `<工具>/<模型>`(`claude-code/opus-5.5`、`codex/gpt-5.5`——就是現在的你),人寫 `human:<代號>`,都不含空白。
    **`human:` 只有在本人於這個 session 親口說他自己查過時才能寫**——你查的就寫你自己。時間寫完整的 UTC 時間(`date -u +%Y-%m-%dT%H:%M:%SZ`)。
    `verified` 和 `confidence` 問的是不同的事:`verified` 記誰在何時查過;`confidence` 評根因的把握,只照上面的佐證要求升降。
