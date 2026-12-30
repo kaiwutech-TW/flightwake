@@ -28,7 +28,7 @@ npm 的 latest 是 **0.20.0**(registry 時間 2026-12-30T15:14:55Z);`npx -y flig
 **本機安裝**:全域安裝、`/Users/Shared/fw-global-test` 與 `~/orca` 下已是 0.20.0 的 32 個 repo 都用發佈前的 checkout 重新產生過(內容與發佈版相同的 skill 與 hook;變更都沒 commit)。
 之後在兩次發版之間改 skill 或 hook,先讀 TRAPS `unreleased-changes-hide-behind-same-version`。本機 Node 是 26,支援的 22 與 24 只有 CI 在跑(TRAPS `local-node-26-hides-node-22-24-failures`)。
 
-**展示網站**:四語 Astro 網站在 Cloudflare Pages(Direct Upload),內容停在 0.19.0;指令見 `website/README.md`,證據見 [[261111-a5-trap-check]]。
+**展示網站**:四語 Astro 網站在 Cloudflare Pages(Direct Upload),2026-12-30 更新到 0.20.0 並部署(Kai 當天要求);指令見 `website/README.md`,證據見 [[261230-okf-checks-resource-log]]。
 
 # 進行中(未完成勿刪)
 
@@ -48,7 +48,6 @@ npm 的 latest 是 **0.20.0**(registry 時間 2026-12-30T15:14:55Z);`npx -y flig
    (CodeQL 在 push 之後沒有新警示;開著的 6 則都是 2026-10 建立的。)
 0. **[Kai] 本機其餘 repo**:registry 裡還有 0.19.0 的 repo(`~/orca` 下 4 個、之外 4 個),在任一處跑 `npx flightwake update --all` 即可;已是 0.20.0 的 repo 變更都沒 commit。
 0. **[Kai] 看 OKF 的設計與本 repo 的 `.flightwake/CHECKS.md`**(見「進行中」)。
-0. **展示網站**:內容停在 0.19.0,要不要更新與部署由 Kai 決定(部署前問)。
 0. **[Kai] 全域模式真 session 驗證(R2)**:在 `/Users/Shared/fw-global-test` 用 Claude Code(互動式)、Codex、agy 各開新 session,確認 skill 叫得到、收尾提醒只響一次。
    那個 repo 裡留有 2026-12-15 測試的結果,以及指向本機 checkout 的 `node_modules/.bin/flightwake`(發佈後可刪)。
 0. **TRAPS 壓實**:現行 22 條,超過 20 條的門檻;先跑 `node bin/cli.mjs traps stats`,提議要具體到 Kai 一個字能放行。

@@ -4,7 +4,7 @@ session: Claude Code(Fable 5.2),2026-12-18 與 2026-12-30
 date: 2026-12-30
 repos: [flightwake]
 tests: 都在最後一次改動程式(`bc694a1`)之後、各自單獨執行(2026-12-30):smoke exit 0(57 節、103 ok、0 FAIL,Python 3.12 在 PATH 前);`node --test "test/unit/*.test.mjs"` 32 pass、0 fail;`claude plugin test mods/flightwake` 551 pass、0 fail;`claude plugin validate --strict` 對 mod 原始碼與安裝副本各一次都 Validation passed;本 repo doctor 失敗 0、提醒 0;CI 在 `bc694a1` 九個 job 全過(smoke:Linux、macOS;單元測試:Node 22 與 24 × Linux、macOS、Windows);上游 `validate.py --strict` 對本 repo 的輸出 0 錯誤、0 警告。tsc 沒跑(repo 裡沒有 TypeScript)
-prod_changes: push 到 GitHub 的 main(到 `bc694a1`);GitHub Release `v0.20.0` → `release.yml` 的 smoke 與單元測試通過後 npm publish 成功(`+ flightwake@0.20.0`,附 provenance)。網站沒有部署。本機有變:全域安裝(`~/.claude/skills/flightwake`、Codex 與 agy 的 plugin)用這份 checkout 重新產生;已是 0.20.0 的 repo 逐一重跑 `update`(都沒有 commit)
+prod_changes: push 到 GitHub 的 main(到 `bc694a1`);GitHub Release `v0.20.0` → `release.yml` 的 smoke 與單元測試通過後 npm publish 成功(`+ flightwake@0.20.0`,附 provenance)。展示網站更新到 0.20.0 並部署到 Cloudflare Pages(見「發佈」)。本機有變:全域安裝(`~/.claude/skills/flightwake`、Codex 與 agy 的 plugin)用這份 checkout 重新產生;已是 0.20.0 的 repo 逐一重跑 `update`(都沒有 commit)
 ---
 
 # OKF 剩下的三項(Attested Computation、`resource`、`log.md`)做進 0.20.0
@@ -62,7 +62,6 @@ prod_changes: push 到 GitHub 的 main(到 `bc694a1`);GitHub Release `v0.20.0` �
 8. **看到但沒有動的**:
    - Windows 上不經 shell 啟動不了 `.cmd` / `.bat`(`npm`、`npx`),文件寫了改登記 `node` 加腳本路徑;這一點沒有在 Windows 上實測(CI 的測試只啟動 `node`)。
    - registry 裡現在有 4 個 `~/orca` 下的 repo 還是 0.19.0、6 個讀不到標記,都沒有動。
-   - 四語網站的內容仍停在 0.19.0(部署要先問 Kai)。
    - zh-CN 與 ja 的 skill 沒有新內容(2026-11-10 起新文字只寫 en 與 zh-TW)。
 
 ## 交付 / Commits
@@ -87,6 +86,11 @@ prod_changes: push 到 GitHub 的 main(到 `bc694a1`);GitHub Release `v0.20.0` �
   發佈步驟的輸出是 `+ flightwake@0.20.0`,並附上簽署過的 provenance。
 - npm 先回「處理中」,約五分鐘後 registry 的 latest 變成 0.20.0(時間 2026-12-30T15:14:55Z)。在空的 repo 實測:`npx -y flightwake@0.20.0 --version` 回 0.20.0,
   `npx -y flightwake@0.20.0 check list` 印出「沒有 CHECKS.md」與範例條目。
+
+- **展示網站**(Kai 在發佈後要求「更新到 0.20.0 然後部署」):改了 `website/src/content.ts`(四語的版本、0.20.0 的新內容、Node.js 22 以上)、
+  `Landing.astro` 的變更紀錄連結、`Base.astro` 的 `softwareVersion`(原本停在 0.18.0)、`llms.txt`。簡中與日文只更新事實,文件仍停在 v0.17.0。
+  `npm --prefix website run check` 0 錯誤、0 警告;`run build` 5 頁。從 repo 根目錄跑 `npx wrangler pages deploy website/dist --project-name flightwake --branch main`,
+  上傳成功,wrangler 沒有動到本機檔案。部署後約一分半鐘,正式網域的 `/`、`/zh-TW/`、`/zh-CN/`、`/ja/` 與 `pages.dev` 各出現 6 次「0.20.0」、0 次「0.19.0」,`llms.txt` 2 次。
 
 ## 未完 / 交接
 

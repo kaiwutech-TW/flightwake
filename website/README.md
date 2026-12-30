@@ -4,7 +4,7 @@ A four-language, static Astro site for flightwake. The core npm package is built
 
 ## Local development
 
-Requires Node.js 22 or newer for the site. The flightwake CLI itself supports Node.js 18 or newer.
+Requires Node.js 22 or newer for the site. The flightwake CLI itself also needs Node.js 22 or newer.
 
 ```sh
 cd website
@@ -52,6 +52,6 @@ This is a fully static build and needs no Cloudflare adapter or server-side runt
 
 ## Release copy
 
-The site presents the published npm 0.18.0 release and Claude Code mod 0.4.0; the hero carries the handover sentence from the README, the setup command and the measured cold-start time with a link to `docs/evidence.md`. The mod section is labelled optional and in maintenance mode; its captures are from 0.16.0 and 0.17.0 and say so. The side panel is an anonymous HTML/CSS reconstruction of a user-provided real-session image: it shows the layout and behavior without publishing local paths, costs, or agent tasks. Its buttons are illustrative. `src/modCaptures.ts` holds command excerpts: `/fw-mod` ran in Claude Code 2.1.296 print mode against an isolated 0.17.0 install; setup and Fleet retain real 0.16.0 CLI output, with Fleet using controlled session data. Temporary paths are redacted and Markdown is flattened for the terminal frame. Some runtime cases remain unverified. Update `src/content.ts`, `src/layouts/Base.astro`, and `src/pages/llms.txt.ts` together when release status changes; verify npm and the linked GitHub release before deployment.
+The site presents the published npm 0.20.0 release (Claude Code mod 0.6.0); the hero carries the handover sentence from the README, the setup command and the measured cold-start time with a link to `docs/evidence.md`. The mod section is labelled optional and in maintenance mode; its captures are from 0.16.0 and 0.17.0 and say so. The side panel is an anonymous HTML/CSS reconstruction of a user-provided real-session image: it shows the layout and behavior without publishing local paths, costs, or agent tasks. Its buttons are illustrative. `src/modCaptures.ts` holds command excerpts: `/fw-mod` ran in Claude Code 2.1.296 print mode against an isolated 0.17.0 install; setup and Fleet retain real 0.16.0 CLI output, with Fleet using controlled session data. Temporary paths are redacted and Markdown is flattened for the terminal frame. Some runtime cases remain unverified. Update `src/content.ts`, `src/layouts/Base.astro`, and `src/pages/llms.txt.ts` together when release status changes; verify npm and the linked GitHub release before deployment.
 
 The visual system and restrained motion follow the [Impeccable design skill](https://github.com/pbakaus/impeccable), especially its guidance that animation should explain state and respect reduced-motion preferences. The hero illustration is HTML/CSS/SVG, so its content is localizable and remains visible without JavaScript.
