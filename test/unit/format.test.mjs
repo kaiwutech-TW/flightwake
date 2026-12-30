@@ -1,4 +1,4 @@
-// Unit tests for the formats docs/spec.md promises to keep stable. `node --test test/unit` — built-in runner, no
+// Unit tests for the formats docs/spec.md promises to keep stable. `node --test "test/unit/*.test.mjs"` — built-in runner, no
 // dependencies, and the part of the test suite that runs on Windows too (smoke.sh is bash).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

@@ -103,13 +103,15 @@ The parser and exporter tests.
 #### Computation
 
 ```
-node --test test/unit/
+node --test "test/unit/*.test.mjs"
 ```
 ````
 
 - **`runtime: argv`** — the computation is one command line, started directly and never through a shell. Words split at
   spaces; `'…'` and `"…"` group words. Pipes, `&&`, `;`, redirects, `$VAR`, `$(…)`, backticks, globs, `~` and a leading
-  `VAR=value` are refused rather than passed through — put a pipeline in a script and name the script. Another runtime can
+  `VAR=value` are refused rather than passed through — put a pipeline in a script and name the script. Inside quotes
+  those characters are ordinary text (`$` and a backtick stay refused inside `"…"`), so `"test/unit/*.test.mjs"` reaches
+  the program as written and the program may expand it itself. Another runtime can
   be written down and is exported, but flightwake does not run it. On Windows a `.cmd` or `.bat` shim (`npm`, `npx`) cannot
   be started without a shell: name `node` and the script instead.
 - **`parameters`** — `{ name, type, required }` each, as OKF defines them. A whole word `${name}` in the command is

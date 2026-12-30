@@ -10,14 +10,14 @@ runtime: argv
 status: active
 discovered: 2026-12-30
 tags: [test]
-generated: { by: "claude-code/fable-5.2", at: "2026-12-30T14:33:28Z" }
+generated: { by: "claude-code/fable-5.2", at: "2026-12-30T14:57:37Z" }
 ---
 格式解析、輸出程式與 `check` 指令的單元測試(Node 內建的 test runner,零依賴)。
 
 #### Computation
 
 ```
-node --test test/unit/
+node --test "test/unit/*.test.mjs"
 ```
 
 ---

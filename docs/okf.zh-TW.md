@@ -94,13 +94,14 @@ generated: { by: "human:ada", at: "2026-12-30T09:00:00Z" }
 #### Computation
 
 ```
-node --test test/unit/
+node --test "test/unit/*.test.mjs"
 ```
 ````
 
 - **`runtime: argv`**——計算是一行指令,直接啟動,不經 shell。以空白分字;`'…'` 與 `"…"` 把幾個字合成一個。
   管線、`&&`、`;`、轉向、`$VAR`、`$(…)`、反引號、萬用字元、`~` 和開頭的 `VAR=value` 一律拒絕,不會悄悄原樣傳下去——
-  要用管線就寫成腳本,再登記那支腳本。其他 runtime 可以寫、也會輸出,但 flightwake 不執行。
+  要用管線就寫成腳本,再登記那支腳本。引號裡面這些字元只是普通文字(`"…"` 裡的 `$` 與反引號仍然拒絕),
+  所以 `"test/unit/*.test.mjs"` 會原樣交給程式,由程式自己展開。其他 runtime 可以寫、也會輸出,但 flightwake 不執行。
   在 Windows 上,`.cmd` 或 `.bat` 的轉接檔(`npm`、`npx`)不經 shell 無法啟動:請改登記 `node` 加腳本路徑。
 - **`parameters`**——每一項是 `{ name, type, required }`,和 OKF 的定義相同。指令裡整個字是 `${名稱}` 時會換成傳入的值,
   而且剛好是一個引數:不會被拆開,不會拼進別的字;選填的參數沒給時,那個字直接拿掉。呼叫的人只能給值,不能改別的。

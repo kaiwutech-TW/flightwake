@@ -86,7 +86,7 @@ Releases before 0.7.1 predate the public launch and were never published; the hi
   sessions still record nothing.
 - **`docs/spec.md`: what 1.0 promises to keep compatible** — the `.flightwake/` file formats, the marker block, the
   commands, flags and exit codes, the two hooks' behavior and the install scope — and what is experimental.
-- Unit tests for those formats (`node --test test/unit/`, no dependencies); CI runs them on Linux, macOS and Windows with
+- Unit tests for those formats (`node --test "test/unit/*.test.mjs"`, no dependencies); CI runs them on Linux, macOS and Windows with
   Node 22 and 24.
 - **`doctor` fails on a broken marker block** (a missing end line or a duplicated block), which another tool editing the
   instruction file can cause and `update` can't repair.
